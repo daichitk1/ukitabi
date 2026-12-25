@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>うきたび 試作</title>
+<meta name="claude:search" content="うきたびの試作。お金のかかる体験をCGの映像で見るための入口サイト。海の上、横浜の空、宇宙の3つの場面が全画面の映像で動き、「海」「空」「宙」の巨大な文字が景色の中に浮かぶ。スクロールすると雲を抜けて上昇する。各場面に実際の値段があり、見終わると「浮いた金額」に加わって、最後に無重力で漂う明細になる。別名: お金持ち体験サイト、体験の入口、ポータル。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Kaisei+Tokumin:wght@800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<script>
+  // 動きを減らす設定でなければ、上昇する見せ方にする
+  matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.add('lift');
+</script>
+<style>
+:root {
+  color-scheme: dark;
+  --ink: #0b1620; --white: #fff; --deep: #04060b; --stamp: #ff4a2e;
+  --sea-top: #2a5b9b; --sky-top: #b98aa6;
+  --disp: "Kaisei Tokumin", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --text: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --dot: "DotGothic16", "Osaka-Mono", monospace;
+  --pad: clamp(18px, 4.4vw, 72px);
+  --full: 100vh; --safe: 100vh;
+}
+@supports (height: 100lvh) { :root { --full: 100lvh; --safe: 100svh; } }
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--deep); }
+html.locked { overflow: hidden; }
+body { margin: 0; background: var(--deep); color: var(--white); font: 400 1.0625rem/1.85 var(--text); line-break: strict; overflow-wrap: anywhere; text-wrap: pretty; overflow-x: clip; }
+h1, h2, h3, p, dl, dd, ul, figure { margin: 0; padding: 0; }
+ul { list-style: none; }
+img, video { display: block; max-width: 100%; }
+a { color: inherit; text-underline-offset: .25em; text-decoration-thickness: 1px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--white); outline-offset: 3px; box-shadow: 0 0 0 3px var(--ink); border-radius: 4px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.num { font-family: var(--disp); font-weight: 800; font-feature-settings: "tnum", "lnum"; }
+
+/* ---- 上の帯 ---- */
+.top { position: fixed; inset: 0 0 auto; z-index: 30; display: flex; align-items: center; gap: 8px 26px; padding: 10px var(--pad); transition: background-color .3s, color .2s, text-shadow .2s; }
+.top { text-shadow: 0 0 14px rgb(8 20 40 / .5); }
+.top.solid { background: rgb(4 6 11 / .92); text-shadow: none; }
+.lift .ink { color: #10264a; text-shadow: 0 0 12px rgb(255 255 255 / .55); }
+.lift .ink.dusk { color: #2b1236; text-shadow: 0 0 12px rgb(255 196 160 / .5); }
+.mark { font: 800 1.75rem/1 var(--disp); flex: none; white-space: nowrap; }
+.mark a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.what { font-size: .9375rem; line-height: 1.4; }
+.top nav { margin-left: auto; display: flex; gap: 2px; }
+.top nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-weight: 500; font-size: .9375rem; }
+.top nav a:hover { text-decoration: underline; }
+.lift .top nav .only-flat { display: none; }
+.sum { display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 8px 0; text-decoration: none; white-space: nowrap; font-size: .875rem; line-height: 28px; }
+.sum b { font-size: 1.375rem; line-height: 28px; }
+
+/* ---- 舞台。動きを減らす設定では、3枚の全画面が縦に並ぶだけになる ---- */
+.rise { position: relative; background: var(--deep); }
+.stop { position: absolute; left: 0; width: 1px; height: 1px; }
+.stop.sky { top: var(--full); } .stop.space { top: calc(var(--full) * 2); }
+.scene { position: relative; height: var(--full); min-height: 520px; overflow: hidden; }
+.film { position: absolute; inset: 0; background: var(--deep); }
+.film img, .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.film video { opacity: 0; } .film video.on { opacity: 1; }
+.scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.scene.sea::after { background: radial-gradient(ellipse 58% 62% at 0 100%, rgb(3 26 54 / .84), rgb(3 26 54 / .5) 46%, transparent), linear-gradient(to top, rgb(3 26 54 / .8), rgb(3 26 54 / .3) 22%, transparent 42%), linear-gradient(to bottom, rgb(10 36 72 / .5), transparent 18%); }
+.scene.sky::after { background: linear-gradient(to top, rgb(16 9 26 / .9), rgb(16 9 26 / .46) 24%, transparent 46%), linear-gradient(to bottom, rgb(52 28 54 / .55), transparent 18%); }
+.scene.space::after { background: linear-gradient(to top, var(--deep), rgb(4 6 11 / .3) 26%, transparent 48%); }
+
+.panel { position: absolute; z-index: 3; left: var(--pad); right: calc(var(--pad) + 74px); bottom: calc(var(--full) - var(--safe) + 46px); display: grid; justify-items: start; }
+.panel h2, .unit, .price, .cred, .alt { text-shadow: 0 0 3px rgb(6 16 34 / .5), 0 0 20px rgb(6 16 34 / .6); }
+.panel h2 { font: 800 clamp(1.5rem, 2.6vw, 2.375rem)/1.25 var(--disp); white-space: nowrap; }
+.price { position: relative; font: 800 clamp(3.125rem, 7.4vw, 7.5rem)/1.02 var(--disp); letter-spacing: -.035em; white-space: nowrap; margin-top: .06em; }
+.price small { font-size: .5em; letter-spacing: 0; margin-left: .06em; }
+.price::after { content: ""; position: absolute; left: -2%; right: -2%; top: 53%; height: max(5px, .062em); background: var(--stamp); transform: scaleX(0) rotate(-1.6deg); transform-origin: 0 50%; }
+.seen .price::after { transform: scaleX(1) rotate(-1.6deg); transition: transform .5s .25s cubic-bezier(.6, 0, .2, 1); }
+.stampmark { position: absolute; left: calc(100% + 18px); top: 50%; display: none; place-items: center; width: 62px; height: 62px; margin-top: -31px; border: 3px solid var(--stamp); border-radius: 50%; color: var(--stamp); background: rgb(255 255 255 / .94); font: 800 1.25rem/1 var(--disp); font-style: normal; letter-spacing: 0; transform: rotate(-12deg); }
+.seen .stampmark { display: grid; }
+.just .stampmark { animation: press .42s .35s backwards cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes press { from { transform: rotate(-12deg) scale(2.3); opacity: 0; } }
+.unit { margin-top: 10px; font-size: 1.0625rem; line-height: 1.6; font-weight: 500; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.go, .ghost { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; border-radius: 4px; font: 700 1.0625rem/1.2 var(--text); text-decoration: none; white-space: nowrap; transition: transform .16s, background-color .16s, color .16s; }
+.go { background: var(--white); color: var(--ink); padding: 0 28px 0 24px; }
+.go:hover { transform: translateY(-2px); } .go:active { transform: none; }
+.ghost { padding: 0 20px; border: 2px solid currentColor; gap: 10px; }
+.ghost:hover { background: var(--white); color: var(--ink); }
+.go svg, .ghost svg { width: 16px; height: 16px; flex: none; }
+.cred { position: absolute; z-index: 3; left: var(--pad); right: var(--pad); bottom: calc(var(--full) - var(--safe) + 12px); font-size: .8125rem; line-height: 1.45; opacity: .84; }
+
+/* ---- 上昇する舞台 ---- */
+.lift .rise { height: calc(var(--full) * 6.1); }
+.lift .stop.sky { top: calc(var(--full) * 2.45); } .lift .stop.space { top: calc(var(--full) * 4.75); }
+.lift .stage { position: sticky; top: 0; height: var(--full); overflow: hidden; background: var(--sea-top); }
+.lift .scene { position: absolute; inset: 0; min-height: 0; overflow: visible; background: none; }
+.lift .scene:not(.sea) { visibility: hidden; }
+.lift .scene.sea { z-index: 3; } .lift .scene.sky { z-index: 2; } .lift .scene.space { z-index: 1; }
+.lift .film { transform-origin: 50% 40%; will-change: transform, opacity; }
+.lift .film::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 130%; }
+.lift .sea .film::before { background: linear-gradient(to top, var(--sea-top), #3b74b6 40%, #7fa9d4); }
+.lift .sky .film::before { background: linear-gradient(to top, var(--sky-top), #7d6191 20%, #463c72 42%, rgb(28 30 66 / .86) 62%, rgb(14 19 46 / .5) 80%, transparent); }
+.lift .space .film::before { background: var(--deep); }
+.lift .panel { will-change: transform, opacity; }
+.stars, .mist, .clouds { display: none; }
+.lift .stars, .lift .mist, .lift .clouds { display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.lift .stars { z-index: 0; inset: -60% 0 0; background: var(--deep) url(img/stars.png) 50% 0 / 1000px; opacity: 0; will-change: transform, opacity; }
+.lift .mist { opacity: 0; will-change: opacity; }
+.lift .clouds { overflow: hidden; }
+.clouds img { position: absolute; left: 0; top: 0; max-width: none; visibility: hidden; will-change: transform; }
+
+/* 高度計。目盛りの上を針が昇る。押すとその高さへ移る */
+.alt { display: none; }
+.lift .alt { position: absolute; z-index: 5; right: calc(var(--pad) - 10px); bottom: calc(var(--full) - var(--safe) + 122px); display: grid; justify-items: end; }
+.alt::before { content: ""; position: absolute; z-index: -1; inset: -90px -80px -90px -120px; background: radial-gradient(closest-side, rgb(6 16 34 / .42), rgb(6 16 34 / .30) 38%, rgb(6 16 34 / .11) 70%, transparent); opacity: var(--halo, 1); transition: opacity .25s; }
+.lift .alt { transition: color .2s, text-shadow .2s; }
+.lift .alt.ink::before { opacity: 0; }
+.alt .read { font: 800 1.375rem/1.1 var(--disp); white-space: nowrap; padding-right: 10px; text-align: right; }
+.alt .read span { font-size: .72em; margin-left: .18em; }
+.alt ul { position: relative; display: grid; margin-top: 10px; padding-right: 30px; }
+.alt ul::before { content: ""; position: absolute; right: 10px; top: 22px; bottom: 22px; width: 11px; background: repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px calc(100% / 22)); mask: linear-gradient(to left, #000 1px, rgb(0 0 0 / .62) 1px); }
+.alt li a { display: grid; place-items: center; width: 44px; height: 56px; font: 800 1.25rem/1 var(--disp); text-decoration: none; opacity: .74; }
+.alt li a:hover, .alt li a[aria-current="true"] { opacity: 1; }
+.alt li a[aria-current="true"] { font-size: 1.625rem; }
+.needle { position: absolute; right: 8px; bottom: 28px; width: 26px; height: 3px; margin-bottom: -1.5px; background: var(--stamp); will-change: transform; }
+.up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; font-weight: 700; font-size: .9375rem; }
+.up svg { width: 14px; height: 14px; animation: rise 1.6s ease-in-out infinite; }
+@keyframes rise { 0%, 100% { transform: translateY(3px); } 50% { transform: translateY(-4px); } }
+
+/* ---- 明細。無重力で漂う ---- */
+.bill { position: relative; padding: clamp(84px, 11vw, 160px) var(--pad) clamp(72px, 9vw, 130px); display: grid; gap: 64px; background: var(--deep) url(img/stars.png) 50% 0 / 1000px; overflow: hidden; }
+.bill h2, .about h2 { font: 800 clamp(1.625rem, 3.3vw, 2.75rem)/1.3 var(--disp); }
+.total { font-size: clamp(2.4375rem, 7.4vw, 7rem); line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; margin-top: 6px; }
+.total span { font-size: .5em; margin-left: .14em; letter-spacing: 0; }
+.say { margin-top: 18px; max-width: 30em; }
+.bill .acts { margin-top: 26px; }
+.said { min-height: 1.9em; margin-top: 12px; font-weight: 500; }
+.slip { position: relative; justify-self: center; width: min(100%, 440px); perspective: 1200px; --z: 9px;
+  --zig: polygon(0 0, 100% 0, 100% calc(100% - var(--z)), 95% 100%, 90% calc(100% - var(--z)), 85% 100%, 80% calc(100% - var(--z)), 75% 100%, 70% calc(100% - var(--z)), 65% 100%, 60% calc(100% - var(--z)), 55% 100%, 50% calc(100% - var(--z)), 45% 100%, 40% calc(100% - var(--z)), 35% 100%, 30% calc(100% - var(--z)), 25% 100%, 20% calc(100% - var(--z)), 15% 100%, 10% calc(100% - var(--z)), 5% 100%, 0 calc(100% - var(--z))); }
+.paper { width: 100%; background: #fbfaf7; color: var(--ink); font: 400 1.0625rem/1.75 var(--dot); padding: 30px 24px 44px;
+  clip-path: var(--zig); }
+.paper h3 { font: 400 1.75rem/1.3 var(--dot); text-align: center; }
+.paper .day { text-align: center; }
+.paper dl { margin-top: 16px; padding-top: 14px; border-top: 2px dashed var(--ink); }
+.paper dl div { display: flex; justify-content: space-between; gap: 12px; }
+.paper dd { text-align: right; white-space: nowrap; }
+.paper .yet { opacity: .62; }
+.paper .big { font-size: 1.25rem; }
+.paper .tail { margin-top: 16px; text-align: center; font-size: 1rem; }
+.curl { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+.curl i { position: absolute; left: 0; top: 0; width: 100%; font-style: normal; transform-style: preserve-3d; transform-origin: 50% 0; }
+.curl .win { position: absolute; inset: 0 0 -1px; overflow: hidden; backface-visibility: hidden; background: linear-gradient(var(--a, #fbfaf7), var(--b, #fbfaf7)); }
+.curl .foot { bottom: 0; clip-path: var(--zig); }
+.curl .paper { position: absolute; left: 0; background: none; clip-path: none; }
+.slip.bent > .paper { opacity: 0; }
+
+/* ---- 値段と出典 ---- */
+.about { padding: clamp(64px, 8vw, 120px) var(--pad); display: grid; gap: 44px; background: #0a0f18; }
+.costs { display: grid; gap: 32px; }
+.costs h3 { font: 700 1.0625rem/1.5 var(--text); }
+.costs .num { font-size: clamp(1.75rem, 2.5vw, 2.375rem); line-height: 1.25; letter-spacing: -.01em; white-space: nowrap; }
+.costs li p:last-child { margin-top: 8px; }
+.about .txt { display: grid; gap: 14px; max-width: 40em; }
+.src details { border-top: 1px solid rgb(255 255 255 / .34); }
+.src details:last-child { border-bottom: 1px solid rgb(255 255 255 / .34); }
+.src summary { min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; font-weight: 700; list-style: none; }
+.src summary::-webkit-details-marker { display: none; }
+.src summary::after { content: ""; width: 11px; height: 11px; margin-right: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); transition: transform .2s; flex: none; }
+.src details[open] summary::after { transform: translateY(3px) rotate(225deg); }
+.src ul { padding: 0 0 20px; display: grid; gap: 8px; font-size: 1rem; line-height: 1.75; }
+.foot { padding: 30px var(--pad) 44px; display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; background: #0a0f18; border-top: 1px solid rgb(255 255 255 / .2); }
+.foot b { font: 800 1.75rem/1 var(--disp); }
+.foot ul { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.foot li a { display: inline-flex; align-items: center; min-height: 44px; }
+.foot p { flex-basis: 100%; font-size: .9375rem; }
+
+/* ---- 上映 ---- */
+#theatre { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: var(--white); overflow: hidden; }
+#theatre::backdrop { background: #000; }
+#theatre video, #theatre .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#theatre video { opacity: 0; } #theatre video.on { opacity: 1; }
+.shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgb(0 0 0 / .8), rgb(0 0 0 / .52) 24%, rgb(0 0 0 / .22) 39%, transparent 54%), linear-gradient(to bottom, rgb(0 0 0 / .5), transparent 20%); }
+@media (min-aspect-ratio: 17/20) { .shade { background: radial-gradient(74% 78% at 0 100%, rgb(0 0 0 / .74), rgb(0 0 0 / .5) 38%, transparent), linear-gradient(to top, rgb(0 0 0 / .62), transparent 21%), linear-gradient(to bottom, rgb(0 0 0 / .5), transparent 20%); } }
+.done .shade { background: rgb(0 0 0 / .62); }
+.bars { position: absolute; left: var(--pad); right: var(--pad); top: 14px; display: flex; gap: 6px; }
+.bars i { height: 3px; background: rgb(255 255 255 / .34); overflow: hidden; }
+.bars i::after { content: ""; display: block; height: 100%; background: var(--white); transform: scaleX(var(--p, 0)); transform-origin: 0 50%; }
+.t-top { position: absolute; left: var(--pad); right: calc(var(--pad) - 12px); top: 26px; display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+.ic { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 4px; }
+.ic svg { width: 22px; height: 22px; }
+.ic:hover { background: rgb(255 255 255 / .18); }
+.deck { position: absolute; left: var(--pad); right: var(--pad); bottom: 14px; display: grid; gap: 10px; }
+.sub p { text-shadow: 0 0 14px rgb(0 0 0 / .55), 0 1px 3px rgb(0 0 0 / .6); }
+.sub p:first-child { font: 800 clamp(1.75rem, 4.4vw, 3.5rem)/1.3 var(--disp); word-break: auto-phrase; }
+.sub p:last-child { font-size: clamp(1.0625rem, 1.6vw, 1.25rem); line-height: 1.7; margin-top: 6px; max-width: 32em; word-break: auto-phrase; }
+.wait { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); font-weight: 500; }
+.ctl { margin: 8px 0 0 -13px; display: flex; align-items: center; gap: 4px; }
+.ctl .skip { margin-left: auto; min-height: 48px; padding: 0 4px; font-weight: 500; text-decoration: underline; text-underline-offset: .3em; }
+.t-cred { font-size: .8125rem; line-height: 1.45; opacity: .84; }
+.end { position: absolute; inset: 0; display: grid; align-content: safe center; justify-items: start; padding: 72px var(--pad) 84px; overflow-y: auto; }
+.end .l { font: 800 clamp(1.25rem, 2.4vw, 1.75rem)/1.4 var(--disp); }
+.end .n { font-size: clamp(2.5rem, 9.6vw, 10rem); line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; }
+.end .n span { font-size: .45em; margin-left: .14em; letter-spacing: 0; }
+.end .d { margin-top: 12px; font-size: 1.125rem; }
+.end .acts { margin-top: 30px; }
+.plain { min-height: 48px; margin-top: 10px; text-decoration: underline; text-underline-offset: .3em; }
+
+@media (min-width: 900px) and (min-height: 700px) and (min-aspect-ratio: 17/20) {
+  .alt .read { font-size: 2.75rem; }
+  .alt ul { margin-top: 14px; padding-right: 40px; }
+  .alt ul::before { width: 16px; top: 38px; bottom: 38px; background: repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px calc(100% / 30)); }
+  .alt li a { width: 56px; height: 88px; font-size: 1.75rem; } .alt li a[aria-current="true"] { font-size: 2.375rem; }
+  .needle { width: 38px; height: 4px; bottom: 44px; margin-bottom: -2px; }
+  .up { font-size: 1.0625rem; }
+  .panel { right: calc(var(--pad) + 140px); }
+}
+@media (min-width: 900px) {
+  .bill { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; }
+  .about { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 80px; align-items: start; }
+  .about > h2, .costs { grid-column: 1 / -1; }
+  .costs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; }
+}
+@media (max-width: 899px) {
+  .what, .top nav { display: none; }
+  .sum { margin-left: auto; }
+}
+/* 縦長の画面は、縦長に切り出した映像を使う */
+@media (max-aspect-ratio: 17/20) {
+  .film img, .film video { object-position: 50% 28%; }
+  .scene.sea::after { background: linear-gradient(to top, rgb(3 26 54 / .92), rgb(3 26 54 / .62) 26%, rgb(3 26 54 / .16) 38%, transparent 48%), linear-gradient(to bottom, rgb(10 36 72 / .5), transparent 18%); }
+  .panel { right: calc(var(--pad) + 60px); bottom: calc(var(--full) - var(--safe) + 62px); }
+  .cred { text-wrap: balance; bottom: calc(var(--full) - var(--safe) + 10px); }
+  .price { font-size: clamp(3rem, 15.4vw, 7rem); }
+  .panel .acts { width: calc(100% + 60px); }
+  .lift .alt { bottom: calc(var(--full) - var(--safe) + 142px); }
+}
+@media (max-width: 600px) {
+  .alt li a { height: 46px; } .needle { bottom: 23px; } .alt ul::before { top: 18px; bottom: 18px; }
+  .stampmark { width: 48px; height: 48px; margin-top: -58px; left: auto; right: -12px; font-size: 1rem; }
+  .panel .acts .go, .panel .acts .ghost { min-height: 52px; } .panel .acts .ghost { padding: 0 16px; }
+  .sum { gap: 4px; font-size: .8125rem; } .sum b { font-size: 1.125rem; }
+}
+@media (max-height: 640px) and (max-width: 600px) {
+  .panel .acts { margin-top: 12px; } .unit { margin-top: 4px; } .price { font-size: 2.875rem; }
+  .lift .alt { bottom: calc(var(--full) - var(--safe) + 128px); } .up { min-height: 44px; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 17/20) {
+  .scene { min-height: 320px; } .price { font-size: 3rem; } .panel { bottom: 34px; } .cred { bottom: 8px; }
+  .panel .acts { position: absolute; left: calc(100% + 24px); bottom: 0; margin: 0; flex-wrap: nowrap; width: max-content; }
+  .panel { right: auto; } .unit { margin-top: 2px; }
+  .lift .alt { bottom: 84px; } .alt li a { height: 44px; } .up { display: none; } .alt ul { margin-top: 0; } .needle { bottom: 22px; }
+  .deck { bottom: 8px; gap: 2px; } .ctl { margin-top: 0; }
+  .end { padding: 66px var(--pad) 34px; } .end .n { font-size: 3rem; } .end .l { font-size: 1.125rem; } .end .d { margin-top: 2px; font-size: 1rem; } .end .acts { margin-top: 12px; } .plain { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  .nb { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<header class="top" id="top">
+  <h1 class="mark"><a href="#top">うきたび</a></h1>
+  <p class="what">お金のかかる体験を、CGの映像で</p>
+  <nav aria-label="サイト内">
+    <a class="only-flat" href="#umi">海</a><a class="only-flat" href="#sora">空</a><a class="only-flat" href="#uchu">宙</a><a href="#about">値段と出典</a>
+  </nav>
+  <a class="sum" href="#meisai"><span>浮いた金額</span><b class="num" data-sum>0</b><span>円</span></a>
+</header>
+
+<main>
+<section class="rise" aria-label="3つの体験。下へ送ると、海から空、宇宙へ昇ります">
+  <span class="stop" id="umi"></span><span class="stop sky" id="sora"></span><span class="stop space" id="uchu"></span>
+  <div class="stage">
+    <div class="stars" aria-hidden="true"></div>
+
+    <article class="scene sea" data-id="sea">
+      <div class="film"><picture><source media="(max-aspect-ratio: 17/20)" srcset="film/sea-t.webp"><img src="film/sea-w.webp" alt="青い地中海に「海」の文字が浮かび、その前を白い艇が横切る" width="1920" height="1080"></picture><video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
+      <div class="panel">
+        <h2>地中海クルーズ</h2>
+        <p class="price">約203万<small>円</small><i class="stampmark">0円</i></p>
+        <p class="unit">27mの艇を、乗員つきで1日</p>
+        <div class="acts"><button class="go" type="button" data-play="sea"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 1l13 8-13 8z" fill="currentColor"/></svg>見る</button><a class="ghost" href="https://claude.ai/artifact/66HngxHsED4ghUGkbYCFF8" target="_blank" rel="noopener">自分で乗る<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h9v9M14 2L3 13" fill="none" stroke="currentColor" stroke-width="2"/></svg></a></div>
+      </div>
+      <p class="cred">CG。地図は © OpenStreetMap contributors、IGN ほかを加工</p>
+    </article>
+
+    <article class="scene sky" data-id="sky">
+      <div class="film"><picture><source media="(max-aspect-ratio: 17/20)" srcset="film/sky-t.webp"><img src="film/sky-w.webp" alt="夕焼けの横浜。ランドマークタワーのうしろに「空」の文字が浮かぶ" width="1920" height="1080"></picture><video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
+      <div class="panel">
+        <h2>横浜ヘリ遊覧</h2>
+        <p class="price">59,800<small>円から</small><i class="stampmark">0円</i></p>
+        <p class="unit">約10分、3人までの貸切</p>
+        <div class="acts"><button class="go" type="button" data-play="sky"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 1l13 8-13 8z" fill="currentColor"/></svg>見る</button><a class="ghost" href="https://minatobi.cat-and-mountain.com/" target="_blank" rel="noopener">自分で乗る<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h9v9M14 2L3 13" fill="none" stroke="currentColor" stroke-width="2"/></svg></a></div>
+      </div>
+      <p class="cred">CG。建物は PLATEAU（国土交通省）、地形は国土地理院のデータを加工</p>
+    </article>
+
+    <article class="scene space" data-id="space">
+      <div class="film"><picture><source media="(max-aspect-ratio: 17/20)" srcset="film/space-t.webp"><img src="film/space-w.webp" alt="夜の地球の上に「宙」の文字が浮かび、そのすき間から朝日が昇る" width="1920" height="1080"></picture><video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
+      <div class="panel">
+        <h2>宇宙旅行</h2>
+        <p class="price">約113億<small>円</small><i class="stampmark">0円</i></p>
+        <p class="unit">1席、約2週間の滞在</p>
+        <div class="acts"><button class="go" type="button" data-play="space"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 1l13 8-13 8z" fill="currentColor"/></svg>見る</button><a class="ghost" href="https://claude.ai/artifact/9Rtwr7H9tEGipzDuBUJjmN" target="_blank" rel="noopener">自分で乗る<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h9v9M14 2L3 13" fill="none" stroke="currentColor" stroke-width="2"/></svg></a></div>
+      </div>
+      <p class="cred">CG。地球は NASA の画像を加工</p>
+    </article>
+
+    <div class="mist" aria-hidden="true"></div>
+    <div class="clouds" aria-hidden="true"></div>
+
+    <nav class="alt" aria-label="高さをえらぶ">
+      <button class="up" type="button" data-up><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 13V2M2 7l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>昇る</span></button>
+      <p class="read"><b data-alt>4</b><span data-altu>m</span></p>
+      <ul>
+        <li><a href="#uchu" data-to="space">宙</a></li>
+        <li><a href="#sora" data-to="sky">空</a></li>
+        <li><a href="#umi" data-to="sea">海</a></li>
+        <i class="needle" aria-hidden="true"></i>
+      </ul>
+    </nav>
+  </div>
+</section>
+
+<section class="bill" id="meisai" aria-labelledby="h-bill">
+  <div>
+    <h2 id="h-bill">きょう浮いた金額</h2>
+    <p class="total num"><b data-sum>0</b><span>円</span></p>
+    <p class="say" data-say>まだ1本も見ていません。</p>
+    <div class="acts">
+      <button class="go" type="button" data-play="sea" data-first>地中海クルーズを見る</button>
+      <button class="go" type="button" data-copy hidden>結果をコピー</button>
+      <button class="ghost" type="button" data-reset hidden>はじめからやり直す</button>
+    </div>
+    <p class="said" role="status" data-said></p>
+  </div>
+  <div class="slip">
+    <div class="paper">
+      <h3>うきたび</h3>
+      <p class="day" data-day></p>
+      <dl>
+        <div class="yet" data-row="sea"><dt>地中海クルーズ</dt><dd>まだ</dd></div>
+        <div class="yet" data-row="sky"><dt>横浜ヘリ遊覧</dt><dd>まだ</dd></div>
+        <div class="yet" data-row="space"><dt>宇宙旅行</dt><dd>まだ</dd></div>
+      </dl>
+      <dl>
+        <div><dt>ふつうの値段</dt><dd><span data-sum>0</span>円</dd></div>
+        <div><dt>お支払い</dt><dd>0円</dd></div>
+      </dl>
+      <dl>
+        <div class="big"><dt>浮いた金額</dt><dd><span data-sum>0</span>円</dd></div>
+      </dl>
+      <p class="tail">またのご乗船、ご搭乗を。</p>
+    </div>
+  </div>
+</section>
+
+<section class="about" id="about" aria-labelledby="h-about">
+  <h2 id="h-about">値段と出典</h2>
+  <ul class="costs">
+    <li>
+      <h3>地中海クルーズ</h3>
+      <p class="num">約2,030,000円</p>
+      <p>モナコで貸し出されている27m艇の、1日の値段です。乗員つきで12,552ドル（<a href="https://www.boatcrowd.com/motor-yacht-charter-monaco?page=4" target="_blank" rel="noopener">Boatcrowd の掲載額</a>）。</p>
+    </li>
+    <li>
+      <h3>横浜ヘリ遊覧</h3>
+      <p class="num">59,800円から</p>
+      <p>みなとみらいのヘリポートから飛ぶ、約10分の貸切の値段です。3人まで乗れて、消費税も燃料代も入っています（<a href="https://www.asoview.com/item/activity/pln3000038423/" target="_blank" rel="noopener">アソビュー！の掲載額</a>）。</p>
+    </li>
+    <li>
+      <h3>宇宙旅行</h3>
+      <p class="num">約11,300,000,000円</p>
+      <p>国際宇宙ステーションに約2週間滞在する旅の、1席の値段です。Axiom Space は価格表を出していないため、<a href="https://www.aol.com/axioms-ceo-explains-us-70-093201590.html" target="_blank" rel="noopener">報道された約7,000万ドル</a>を使いました。この作品は短い周回の便なので、旅の中身は同じではありません。</p>
+    </li>
+  </ul>
+  <div class="txt">
+    <p>映像は、すべてCGで再現した架空の便です。実在する会社の便や艇ではなく、予約もできません。</p>
+    <p>値段は2026年12月23日に、それぞれの掲載ページで確かめました。ドルは同じ日の欧州中央銀行の参考値から、1ドル161.76円で計算し、上から3けたに丸めています。</p>
+    <p>次は、夜のプライベートジェットと南極クルーズを作る予定です。</p>
+  </div>
+  <div class="src">
+    <details>
+      <summary>海の映像に使ったデータ</summary>
+      <ul>
+        <li>海岸線、道路、建物の一部: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>（ODbL 1.0）</li>
+        <li>標高、航空写真、建物: IGN の LiDAR HD、RGE ALTI、BD ORTHO、BD TOPO（Licence Ouverte 2.0）を加工</li>
+        <li>水深: EMODnet Bathymetry（CC BY 4.0）を加工</li>
+        <li>海のようす: Open-Meteo.com（CC BY 4.0）、2026年9月20日の値</li>
+        <li>遠くの山: Terrain Tiles（Mapzen、AWS Open Data）</li>
+        <li>素材: Poly Haven（CC0）。艇の形と間取り、航路は創作です。</li>
+      </ul>
+    </details>
+    <details>
+      <summary>空の映像に使ったデータ</summary>
+      <ul>
+        <li>建物、橋、航空写真: <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">PLATEAU</a>（国土交通省）のデータを加工</li>
+        <li>地形: PLATEAU｜<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>（測量法に基づく国土地理院長承認（使用）R3JHs 778 を得て使用）</li>
+        <li>広域の写真と水面: 国土地理院のシームレス空中写真と標高タイルを加工</li>
+      </ul>
+    </details>
+    <details>
+      <summary>宇宙の映像に使ったデータ</summary>
+      <ul>
+        <li>昼の地球と標高: NASA Blue Marble Next Generation を加工</li>
+        <li>夜の灯り: NASA Black Marble 2016 を加工</li>
+        <li>天の川: NASA/Goddard Space Flight Center Scientific Visualization Studio、<a href="https://science.nasa.gov/svs/deep-star-maps-2020/" target="_blank" rel="noopener">Deep Star Maps 2020</a></li>
+        <li>星: d3-celestial（Olaf Frohn、BSD-3-Clause）。便と宇宙港は創作です。</li>
+      </ul>
+    </details>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <b>うきたび</b>
+  <ul>
+    <li><a href="#umi">海</a></li><li><a href="#sora">空</a></li><li><a href="#uchu">宙</a></li><li><a href="#meisai">明細</a></li><li><a href="#about">値段と出典</a></li>
+  </ul>
+  <p>見た目と流れを確かめるための試作です。サイトの名前は仮です。</p>
+</footer>
+
+<dialog id="theatre" aria-labelledby="t-name">
+  <img class="still" data-still alt="">
+  <video data-film playsinline muted preload="auto" aria-hidden="true" tabindex="-1"></video>
+  <div class="shade"></div>
+  <p class="wait" role="status" data-wait hidden></p>
+  <div class="bars" aria-hidden="true"></div>
+  <div class="t-top"><p id="t-name"></p><button class="ic" type="button" data-close aria-label="閉じる"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 3l16 16M19 3L3 19" stroke="currentColor" stroke-width="2.4"/></svg></button></div>
+  <div class="deck">
+  <div class="sub" aria-live="polite"><p data-cap></p><p data-capsub></p></div>
+  <div class="ctl">
+    <button class="ic" type="button" data-prev aria-label="前の場面"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 3h3v16H4zM19 3v16L8 11z" fill="currentColor"/></svg></button>
+    <button class="ic" type="button" data-pause aria-label="一時停止"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="" fill="currentColor"/></svg></button>
+    <button class="ic" type="button" data-next aria-label="次の場面"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M15 3h3v16h-3zM3 3v16l11-8z" fill="currentColor"/></svg></button>
+    <button class="skip" type="button" data-skip>最後まで飛ばす</button>
+  </div>
+  <p class="t-cred" data-tcred></p>
+  </div>
+  <div class="end" hidden>
+    <p class="l">浮いた金額</p>
+    <p class="n num"><b data-endsum>0</b><span>円</span></p>
+    <p class="d" data-enddiff></p>
+    <div class="acts">
+      <a class="go" data-endride target="_blank" rel="noopener" href="#">自分で乗る<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h9v9M14 2L3 13" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
+      <button class="ghost" type="button" data-endnext></button>
+    </div>
+    <button class="plain" type="button" data-close>入口にもどる</button>
+  </div>
+</dialog>
+
+<script>
+{
+  // ---- 体験の中身。値段や場面を替えるときは、ここだけ直せばよい ----
+  // 場面: [始まる秒, 題, 説明]。映像は film/<id>-show-w.mp4（横長）と -t.mp4（縦長）
+  const TRIPS = {
+    sea: {
+      name: '地中海クルーズ', yen: 2030000, approx: '約', unit: '1日', ride: 'https://claude.ai/artifact/66HngxHsED4ghUGkbYCFF8',
+      cred: 'CG。© OpenStreetMap contributors、IGN、EMODnet、Open-Meteo.com のデータを加工。音はありません',
+      cues: [[0, '地中海クルーズ', 'モナコから、27mの艇で海へ。'], [4, 'フェラ岬の沖', '灯台をまわって、となりの湾へ。'], [8.5, '日の入りの前', '海が金色になる。'], [13, '屋上のデッキ', 'カウンターの向こうで、日が沈む。']],
+    },
+    sky: {
+      name: '横浜ヘリ遊覧', yen: 59800, approx: '', unit: '約10分の貸切', ride: 'https://minatobi.cat-and-mountain.com/',
+      cred: 'CG。建物・橋・航空写真: PLATEAU（国土交通省）、地形: PLATEAU｜国土地理院（承認 R3JHs 778）、広域写真・水面: 国土地理院。いずれも加工。音はありません',
+      cues: [[0, '横浜ヘリ遊覧', '夕暮れの街へ、約10分。'], [4, 'みなとみらい', '海の側から、まっすぐ近づく。'], [8.5, '港の上', '機体を傾けて、港をまわる。'], [13, '夜', '大観覧車のそばを、低く飛ぶ。']],
+    },
+    space: {
+      name: '宇宙旅行', yen: 11300000000, approx: '約', unit: '1席', ride: 'https://claude.ai/artifact/9Rtwr7H9tEGipzDuBUJjmN',
+      cred: 'CG。地球: NASA Blue Marble / Black Marble、天の川: NASA/Goddard SVS を加工。音はありません',
+      cues: [[0, '宇宙旅行', '地上400kmの、窓ぎわの席へ。'], [4, '夜の側へ', '粒のひとつひとつが、街の灯り。'], [8.5, '日の出', '地球をひとまわりするのに、約90分。'], [13, '昼の側へ', '雲の下に、海の青が広がる。'], [17.5, '大気圏へ', '窓の外が、炎の色になる。']],
+    },
+  };
+  const ORDER = ['sea', 'sky', 'space'];
+
+  const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
+  const yen = n => Math.round(n).toLocaleString('ja-JP');
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), tall = matchMedia('(max-aspect-ratio: 17/20)');
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k;
+  const ease = k => k * k * (3 - 2 * k), part = (v, a, b) => ease(clamp((v - a) / (b - a)));
+
+  // ---- 見た体験の記録 ----
+  let seen = new Set();
+  try { seen = new Set(JSON.parse(localStorage.getItem('ukitabi-seen') || '[]').filter(id => TRIPS[id])); } catch {}
+  const keep = () => { try { localStorage.setItem('ukitabi-seen', JSON.stringify([...seen])); } catch {} };
+  const total = () => ORDER.reduce((s, id) => s + (seen.has(id) ? TRIPS[id].yen : 0), 0);
+
+  const rolling = new WeakMap();
+  function roll(el, from, to, ms, done) {      // 数字がくるくる増える
+    cancelAnimationFrame(rolling.get(el));
+    if (still.matches || !ms) { el.textContent = yen(to); done?.(); return; }
+    const t0 = performance.now();
+    const step = now => {
+      const k = clamp((now - t0) / ms), e = 1 - (1 - k) ** 4;
+      el.textContent = yen(mix(from, to, e));
+      if (k < 1) rolling.set(el, requestAnimationFrame(step)); else done?.();
+    };
+    rolling.set(el, requestAnimationFrame(step));
+  }
+
+  // ---- 漂う明細。1枚の紙を細い帯に分けて、少しずつ折り曲げる ----
+  const slip = $('.slip'), sheet = $('.paper'), STRIPS = 20;
+  let curl = null, bands = [], slipSeen = false;
+  function bend() {
+    curl?.remove(); bands = []; slip.classList.remove('bent');
+    const H = sheet.offsetHeight, h = H / STRIPS; if (!H) return;
+    curl = document.createElement('div'); curl.className = 'curl'; curl.setAttribute('aria-hidden', 'true');
+    let host = curl;
+    for (let k = 0; k < STRIPS; k++) {
+      const s = document.createElement('i'), win = document.createElement('div'), copy = sheet.cloneNode(true);
+      s.style.height = h + 'px'; if (k) s.style.top = h + 'px'; win.className = 'win'; copy.style.top = -k * h + 'px'; copy.style.height = H + 'px';
+      copy.querySelectorAll('[data-sum]').forEach(e => { e.textContent = yen(total()); e.removeAttribute('data-sum'); });
+      if (k === STRIPS - 1) win.classList.add('foot');
+      win.append(copy); s.append(win); host.append(s); host = s; bands.push(s);
+    }
+    slip.append(curl); slip.classList.add('bent'); drift(performance.now());
+  }
+  function drift(now) {
+    if (!curl) return;
+    const t = still.matches ? 1.2 : now / 1000, S = Math.sin; let sum = 0, from = null;
+    curl.style.transform = `translate3d(${8 * S(t * .31)}px, ${12 * S(t * .43)}px, 0) rotateZ(${-4 + 2.4 * S(t * .27)}deg) rotateY(${-19 + 9 * S(t * .36 + 1)}deg) rotateX(${8 + 5 * S(t * .3)}deg)`;
+    // 上からの光。紙が上を向くほど明るく、下を向くほど陰る
+    const shade = a => clamp(.06 - a * .017, 0, .5) ** 1.15;
+    const tint = v => `rgb(${(251 - 231 * v).toFixed(1)} ${(250 - 218 * v).toFixed(1)} ${(247 - 173 * v).toFixed(1)})`;
+    bands.forEach((b, k) => {
+      const a = 3.0 * S(k * .36 - t * .62) + 1.3 * S(k * .74 + t * .35); sum += a; const to = shade(sum + 1.5 * a), w = b.firstChild.style;
+      b.style.transform = `rotateX(${a.toFixed(3)}deg)`; w.setProperty('--a', tint(from ?? to)); w.setProperty('--b', tint(to)); from = to;
+    });
+  }
+
+  function show(from = total(), just) {        // 画面のあちこちを、記録に合わせる
+    const now = total();
+    $$('[data-sum]').forEach(el => roll(el, from, now, from === now ? 0 : 1500));
+    ORDER.forEach(id => {
+      const on = seen.has(id), t = TRIPS[id], sc = $(`.scene[data-id="${id}"]`);
+      sc.classList.toggle('seen', on); sc.classList.toggle('just', just === id);
+      const row = $(`.slip > .paper [data-row="${id}"]`); row.classList.toggle('yet', !on); $('dd', row).textContent = on ? yen(t.yen) + '円' : 'まだ';
+    });
+    const left = ORDER.length - seen.size;
+    $('[data-say]').textContent = !seen.size ? 'まだ1本も見ていません。1本見終わるたびに、本当ならかかる値段がここに加わります。'
+      : left ? `あと${left}本見ると、明細がそろいます。` : '3本とも見終わりました。お支払いは0円です。';
+    $('[data-reset]').hidden = $('[data-copy]').hidden = !seen.size; $('[data-first]').hidden = !!seen.size; bend();
+  }
+  $('[data-day]').textContent = new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  $('[data-copy]').addEventListener('click', async () => {
+    const lines = ORDER.filter(id => seen.has(id)).map(id => `・${TRIPS[id].name} ${TRIPS[id].approx}${yen(TRIPS[id].yen)}円`);
+    const text = `うきたびで ${yen(total())}円 浮かせました。\n${lines.join('\n')}${lines.length ? '\n' : ''}お支払いは0円。`;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
+      const a = document.createElement('textarea'); a.value = text; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select();
+      try { ok = document.execCommand('copy'); } catch {} a.remove();
+    }
+    $('[data-said]').textContent = ok ? 'コピーしました。そのまま貼りつけて送れます。' : 'コピーできませんでした。もう一度押してみてください。';
+  });
+  $('[data-reset]').addEventListener('click', () => { const was = total(); seen.clear(); keep(); show(was); $('[data-said]').textContent = '記録を消しました。'; });
+
+  // ---- 動画。向きに合うほうだけを読み、直接開けないときは丸ごと読み込んでから開く ----
+  const shape = () => tall.matches ? 't' : 'w';
+  function feed(v, url) {
+    if (v.dataset.url === url) return; v.dataset.url = url; v.preload = 'auto'; v.classList.remove('on');
+    const at = v.currentTime || 0; v.src = url;
+    if (v.loop && at) v.addEventListener('loadedmetadata', () => { v.currentTime = at % (v.duration || 1); }, { once: true });
+    const whole = v.onerror = async () => {
+      if (v.dataset.url !== url || v.dataset.whole === url) return; v.dataset.whole = url;
+      try { const r = await fetch(url); if (!r.ok) throw 0; const b = await r.blob(); if (v.dataset.url !== url) return; v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); if (v.dataset.go) v.play().catch(() => {}); }
+      catch { v.dispatchEvent(new Event('gone')); }
+    };
+    setTimeout(() => { if (v.dataset.url === url && !v.readyState && v.networkState !== 1) whole(); }, 9000);
+  }
+  const films = Object.fromEntries(ORDER.map(id => { const v = $(`.scene[data-id="${id}"] video`); v.addEventListener('playing', () => v.classList.add('on')); return [id, v]; }));
+  const wants = { sea: false, sky: false, space: false };
+  function want(id, on, load) {
+    const v = films[id]; if (still.matches) on = load = false;
+    if (on || load) feed(v, `film/${id}-${shape()}.mp4`);
+    if (on === wants[id] && !(on && v.paused)) return; wants[id] = on;
+    v.dataset.go = on ? 1 : ''; on && !theatre.open ? v.play().catch(() => {}) : v.pause();
+  }
+  addEventListener('pointerdown', () => ORDER.forEach(id => { if (wants[id] && films[id].paused && !theatre.open) films[id].play().catch(() => {}); }));
+
+  // ---- 上昇する舞台。スクロールの位置を u（画面何枚分か）で表す ----
+  const root = document.documentElement, rise = $('.rise'), stage = $('.stage'), stars = $('.stars'), mist = $('.mist'), sky = $('.clouds'), needle = $('.needle'), altBox = $('.alt'), bar = $('.top');
+  const SC = Object.fromEntries(ORDER.map(id => { const el = $(`.scene[data-id="${id}"]`); return [id, { el, film: $('.film', el), panel: $('.panel', el), cred: $('.cred', el) }]; }));
+  const A = [.55, 2.05], B = [2.85, 4.35], HOLD = { sea: 0, sky: 2.45, space: 4.75 };
+  // 雲: [絵, 横の中心%, 幅(画面の長い辺に対する%), まん中を通る高さ%, 速さ(画面何枚分), 左右反転]
+  const CL = [
+    ...[['bankb', 20, 96, 4, 1.9, 0], ['bank', 84, 104, 30, 2.2, 1], ['cover', 26, 104, 60, 2.7, 1], ['coverb', 84, 118, 58, 3.1, 0], ['cover', 62, 150, 26, 3.8, 0], ['cover', 40, 200, 66, 5.0, 1]].map(c => ['day', ...c]),
+    ...[['wisp', 30, 120, 10, 1.8, 0], ['bank', 80, 100, 34, 2.2, 0], ['coverb', 22, 110, 58, 2.8, 1], ['wisp', 66, 180, 44, 3.4, 1], ['cover', 78, 140, 70, 3.9, 0], ['coverb', 40, 190, 34, 4.8, 0]].map(c => ['dusk', ...c]),
+  ].map(([set, n, x, w, y, v, flip]) => { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = `img/${n}-${set}.webp`; im.style.width = w + 'vmax'; sky.append(im); return { set, im, x, w, y, v, flip, r: { bank: 300 / 640, bankb: 300 / 640, cover: .75, coverb: .75, wisp: 240 / 640 }[n], on: false }; });
+  let vw = 0, vh = 0, u = 0, goal = 0, mx = 0, my = 0, tx = 0, ty = 0, lastAlt = '', near = '', top0 = 0;
+  const lifted = () => root.classList.contains('lift');
+  function measure() { vw = stage.clientWidth; vh = lifted() ? stage.clientHeight : innerHeight; top0 = rise.offsetTop; read(); }
+  function read() { goal = clamp((scrollY - top0) / Math.max(1, vh), 0, 5.4); }
+  const tone = (el, day, dusk) => { const k = day ? 1 : dusk ? 2 : 0; if (el._tone !== k) { el._tone = k; el.classList.toggle('ink', k > 0); el.classList.toggle('dusk', k > 1); } };
+  const css = (el, k, v) => { if (el['_' + k] !== v) { el['_' + k] = v; el.style[k] = v; } };
+  function paint() {
+    const a = clamp((u - A[0]) / (A[1] - A[0])), b = clamp((u - B[0]) / (B[1] - B[0]));
+    const px = mx * 10, py = my * 7;
+    const pose = (id, shown, y, s, o) => { const c = SC[id]; css(c.el, 'visibility', shown ? 'visible' : 'hidden'); if (!shown) return; css(c.film, 'transform', `translate3d(${px.toFixed(2)}px, ${(y * vh + py).toFixed(2)}px, 0) scale(${(s * 1.022).toFixed(4)})`); css(c.film, 'opacity', o.toFixed(3)); };
+    // 海は下へ沈み、空は上から降りてきて止まり、また沈む
+    const a2 = part(a, .40, 1), b2 = part(b, .44, 1);
+    pose('sea', a < .62, ease(a) * 1.25, 1 + .16 * a, 1 - part(a, .47, .61));
+    pose('sky', a > .42 && b < 1, a < 1 ? mix(-.12, 0, a2) : ease(b) * 2.32, a < 1 ? mix(1.34, 1, a2) : 1 + .1 * b, 1 - part(b, .66, .94));
+    pose('space', b > .40, mix(-.13, 0, b2), mix(1.36, 1, b2), part(b, .44, .80));
+    const say = (id, o, y) => { const c = SC[id]; css(c.panel, 'opacity', o.toFixed(3)); css(c.panel, 'transform', `translate3d(0, ${y.toFixed(1)}px, 0)`); css(c.cred, 'opacity', (o * .84).toFixed(3)); if (c.panel.inert !== o < .4) c.panel.inert = o < .4; };
+    const pa = part(a, 0, .22), pa2 = part(a, .76, 1), pb = part(b, 0, .22), pb2 = part(b, .78, 1);
+    say('sea', 1 - pa, pa * 90); say('sky', pa2 * (1 - pb), pa2 < 1 ? (pa2 - 1) * 70 : pb * 90); say('space', pb2, (pb2 - 1) * 70);
+    // もや、星、雲
+    const ma = Math.exp(-(((a - .5) / .10) ** 2)) * .9, mb = Math.exp(-(((b - .30) / .16) ** 2)) * .5;
+    css(mist, 'background', a < 1 ? 'linear-gradient(#fbfcfd, #d6e2ee)' : 'linear-gradient(#8f6f98, #e79a86)'); css(mist, 'opacity', (a > 0 && a < 1 ? ma : b > 0 && b < 1 ? mb : 0).toFixed(3));
+    css(stars, 'opacity', a < 1 ? '0' : '1'); css(stars, 'transform', `translate3d(0, ${(b * .55 * vh).toFixed(1)}px, 0)`);
+    const big = Math.max(vw, vh) / 100;
+    for (const c of CL) {
+      const k = c.set === 'day' ? a : clamp(b * 1.45), w = c.w * big, h = w * c.r, y = (c.y / 100 + (k - .5) * c.v) * vh - h / 2, on = k > 0 && k < 1 && y < vh && y + h > 0;
+      if (on !== c.on) { c.on = on; c.im.style.visibility = on ? 'visible' : 'hidden'; }
+      if (on) c.im.style.transform = `translate3d(${(c.x / 100 * vw - w / 2 + mx * c.v * 9).toFixed(1)}px, ${y.toFixed(1)}px, 0)${c.flip ? ' scaleX(-1)' : ''}`;
+    }
+    css(altBox, 'cssText', `--halo: ${(1 - .75 * part(b, 0, .2)).toFixed(2)}`);
+    // 雲の中では、文字を濃い色に替える(境目の値は、文字のうしろの明るさを測って決めた)
+    tone(bar, a > .18 && a < .607, b > .147 && b < .355); tone(altBox, a > .367 && a < .72, b > .267 && b < .467);
+    // 高度計
+    const m = b > 0 ? Math.exp(mix(Math.log(246), Math.log(400000), ease(b))) : mix(4, 246, ease(a));
+    const txt = m < 9950 ? yen(m < 1000 ? m : Math.round(m / 10) * 10) + ' m' : yen(m / 1000) + ' km';
+    if (txt !== lastAlt) { lastAlt = txt; const [n, k] = txt.split(' '); $('[data-alt]').textContent = n; $('[data-altu]').textContent = k; }
+    const step = needle.parentNode.clientHeight / 3; css(needle, 'transform', `translate3d(0, ${(-(ease(a) + ease(b)) * step).toFixed(1)}px, 0)`);
+    const now = a < .5 ? 'sea' : b < .5 ? 'sky' : 'space'; if (now !== near) { near = now; $$('.alt [data-to]').forEach(e => e.setAttribute('aria-current', e.dataset.to === now)); $('[data-up]').style.visibility = now === 'space' ? 'hidden' : 'visible'; }
+  }
+  let ready = false, inBill = false, was = 0;
+  function frame(now) {
+    requestAnimationFrame(frame); if (document.hidden || theatre.open) return;
+    if (lifted()) {
+      const dt = Math.min(.12, (now - was) / 1000 || .016); was = now; const k = 1 - Math.exp(-dt * (Math.abs(goal - u) > 1.6 ? 15 : 8.4)), q = 1 - Math.exp(-dt * 3.8);
+      u = Math.abs(goal - u) < .0004 ? goal : mix(u, goal, k); mx = mix(mx, tx, q); my = mix(my, ty, q);
+      if (goal < 5.4 || u < 5.2) paint();
+      want('sea', u < 1.55 && goal < 5.3, true); want('sky', u > 1.0 && u < 4.35, ready || u > .3); want('space', u > 3.2 && scrollY < top0 + rise.offsetHeight, u > 1.4);
+    } else {
+      const y = scrollY - top0; ORDER.forEach((id, i) => want(id, y > (i - .9) * vh && y < (i + .9) * vh, false));
+    }
+    if (inBill && !still.matches) drift(now);
+    top.classList.toggle('solid', scrollY > rise.offsetTop + rise.offsetHeight - vh * .44);
+  }
+  const top = $('.top');
+  addEventListener('scroll', read, { passive: true }); addEventListener('resize', () => { measure(); bend(); });
+  if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth * -2 + 1; ty = e.clientY / innerHeight * -2 + 1; }, { passive: true });
+  films.sea.addEventListener('canplaythrough', () => { ready = true; }, { once: true });
+  const billEye = new IntersectionObserver(([e]) => { inBill = e.isIntersecting; }); billEye.observe(slip);
+  still.addEventListener('change', () => { root.classList.toggle('lift', !still.matches); measure(); });
+
+  // 高さを選んで移動する。遠いほどゆっくり昇る
+  let gliding = 0;
+  function glide(y) {
+    cancelAnimationFrame(gliding); if (still.matches) return scrollTo(0, y);
+    const from = scrollY, d = y - from, ms = clamp(900 + Math.abs(d) / Math.max(1, vh) * 620, 900, 4200), t0 = performance.now();
+    const go = now => { const k = clamp((now - t0) / ms), e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; scrollTo({ top: from + d * e, behavior: 'instant' }); if (k < 1) gliding = requestAnimationFrame(go); };
+    gliding = requestAnimationFrame(go);
+  }
+  for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => cancelAnimationFrame(gliding), { passive: true });
+  const NAME = { umi: 'sea', sora: 'sky', uchu: 'space' };
+  function goTo(id) { const i = ORDER.indexOf(id); glide(top0 + (lifted() ? HOLD[id] : i) * vh); }
+  $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+    const id = a.getAttribute('href').slice(1); e.preventDefault(); if (!a.dataset.endride) history.replaceState(null, '', id === 'top' ? '#umi' : '#' + id);
+    if (id === 'top') return glide(0); if (NAME[id]) return goTo(NAME[id]); const el = document.getElementById(id); glide(el.getBoundingClientRect().top + scrollY - (id === 'about' ? 40 : 0));
+  }));
+  $('[data-up]').addEventListener('click', () => goTo(near === 'sea' ? 'sky' : 'space'));
+
+  // ---- 上映 ----
+  const theatre = $('#theatre'), film = $('[data-film]'), poster = $('[data-still]'), bars = $('.bars'), endBox = $('.end'), wait = $('[data-wait]');
+  let trip = null, cue = -1, playing = true, raf = 0, opener = null, slow = 0;
+  const cues = () => TRIPS[trip].cues, len = () => film.duration || cues().at(-1)[0] + 4.5;
+  function setPlaying(on) {
+    playing = on; $('path', $('[data-pause]')).setAttribute('d', on ? 'M5 3h4v16H5zM13 3h4v16h-4z' : 'M5 2l14 9-14 9z');
+    $('[data-pause]').setAttribute('aria-label', on ? '一時停止' : '再生'); film.dataset.go = on ? 1 : ''; on ? film.play().catch(e => { if (e.name === 'NotAllowedError' && theatre.open && endBox.hidden) setPlaying(false); }) : film.pause();
+  }
+  function tick() {
+    if (!theatre.open || !endBox.hidden) return; raf = requestAnimationFrame(tick);
+    const t = film.currentTime, c = cues(), L = len(); let n = 0; while (n + 1 < c.length && t >= c[n + 1][0] - .02) n++;
+    [...bars.children].forEach((b, i) => b.style.setProperty('--p', clamp((t - c[i][0]) / ((c[i + 1]?.[0] ?? L) - c[i][0]))));
+    if (n !== cue) { cue = n; $('[data-cap]').textContent = c[n][1]; $('[data-capsub]').textContent = c[n][2]; }
+  }
+  function play(id, from) {
+    trip = id; const t = TRIPS[id]; opener = from || opener; cue = -1;
+    endBox.hidden = true; theatre.classList.remove('done'); $$('.sub, .ctl, .bars', theatre).forEach(el => { el.hidden = false; });
+    $('#t-name').textContent = t.name; $('[data-tcred]').textContent = t.cred; ORDER.forEach(k => films[k].pause());
+    poster.src = `film/${id}-${shape()}.webp`; feed(film, `film/${id}-show-${shape()}.mp4`); try { film.currentTime = 0; } catch {}
+    bars.replaceChildren(...t.cues.map((c, i) => { const b = document.createElement('i'); b.style.flex = (t.cues[i + 1]?.[0] ?? c[0] + 4.5) - c[0]; return b; }));
+    if (!theatre.open) { theatre.showModal(); root.classList.add('locked'); }
+    setPlaying(!still.matches); $('[data-pause]').focus({ preventScroll: true });
+    clearTimeout(slow); wait.hidden = true; slow = setTimeout(() => { if (film.readyState < 3 && playing && theatre.open) { wait.textContent = '読み込んでいます'; wait.hidden = false; } }, 700);
+    cancelAnimationFrame(raf); tick();
+  }
+  function seek(n) {
+    const c = cues(); if (n >= c.length) return finish(); film.currentTime = Math.max(0, c[Math.max(0, n)][0]) + .01; if (!playing && still.matches === false) setPlaying(true);
+  }
+  function finish() {
+    const t = TRIPS[trip], was = total(), first = !seen.has(trip); seen.add(trip); keep(); film.pause(); clearTimeout(slow); wait.hidden = true;
+    $$('.sub, .ctl, .bars', theatre).forEach(el => { el.hidden = true; }); endBox.hidden = false; theatre.classList.add('done');
+    show(was, first ? trip : null);
+    roll($('[data-endsum]'), was, total(), first ? 1900 : 0);
+    $('[data-enddiff]').innerHTML = (first ? [`${t.name}（${t.unit}）の`, `${t.approx}${yen(t.yen)}円が`, '加わりました。'] : [`${t.name}の分は、`, 'もう加わっています。']).map(s => `<span class="nb">${s}</span>`).join('<wbr>');
+    $('[data-endride]').href = t.ride;
+    const next = ORDER.find(id => !seen.has(id)), b = $('[data-endnext]');
+    b.textContent = next ? `つぎは ${TRIPS[next].name}` : '明細を見る'; b.dataset.to = next || '';
+    b.focus({ preventScroll: true });
+  }
+  film.addEventListener('playing', () => { film.classList.add('on'); wait.hidden = true; });
+  film.addEventListener('seeked', () => film.classList.add('on'));
+  film.addEventListener('waiting', () => { clearTimeout(slow); slow = setTimeout(() => { if (film.readyState < 3 && theatre.open && endBox.hidden) { wait.textContent = '読み込んでいます'; wait.hidden = false; } }, 500); });
+  film.addEventListener('gone', () => { if (theatre.open) { wait.textContent = '映像を読み込めませんでした。'; wait.hidden = false; } });
+  film.addEventListener('ended', () => { if (theatre.open && endBox.hidden) finish(); });
+  $$('[data-play]').forEach(b => b.addEventListener('click', () => play(b.dataset.play, b)));
+  $$('[data-close]').forEach(b => b.addEventListener('click', () => theatre.close()));
+  $('[data-prev]').addEventListener('click', () => seek(film.currentTime - cues()[Math.max(0, cue)][0] > 1.2 ? cue : cue - 1));
+  $('[data-next]').addEventListener('click', () => seek(cue + 1));
+  $('[data-skip]').addEventListener('click', finish);
+  $('[data-pause]').addEventListener('click', () => setPlaying(!playing));
+  $('[data-endnext]').addEventListener('click', e => {
+    const to = e.currentTarget.dataset.to; if (to) return play(to);
+    trip = null; theatre.close(); glide($('#meisai').getBoundingClientRect().top + scrollY);
+  });
+  theatre.addEventListener('close', () => {
+    cancelAnimationFrame(raf); clearTimeout(slow); film.pause(); root.classList.remove('locked');
+    if (trip && scrollY < top0 + rise.offsetHeight - vh * .6) { const y = top0 + (lifted() ? HOLD[trip] : ORDER.indexOf(trip)) * vh; scrollTo({ top: y, behavior: 'instant' }); read(); u = goal; }
+    opener?.focus({ preventScroll: true });
+  });
+  theatre.addEventListener('keydown', e => {
+    if (!endBox.hidden) return;
+    if (e.key === 'ArrowRight') seek(cue + 1); else if (e.key === 'ArrowLeft') seek(cue - 1);
+    else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); setPlaying(!playing); }
+  });
+  tall.addEventListener('change', () => { ORDER.forEach(id => { if (films[id].dataset.url) { wants[id] = false; } }); if (theatre.open && endBox.hidden) { const t = film.currentTime; poster.src = `film/${trip}-${shape()}.webp`; feed(film, `film/${trip}-show-${shape()}.mp4`); film.addEventListener('loadedmetadata', () => { film.currentTime = t; if (playing) film.play().catch(() => {}); }, { once: true }); } });
+
+  show(); measure(); u = goal;
+  document.fonts?.ready.then(bend); addEventListener('load', () => { measure(); if (location.hash && NAME[location.hash.slice(1)] && lifted()) { scrollTo({ top: top0 + HOLD[NAME[location.hash.slice(1)]] * vh, behavior: 'instant' }); read(); u = goal; } });
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
