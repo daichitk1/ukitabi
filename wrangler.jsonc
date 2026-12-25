@@ -1,4 +1,4 @@
-// うきたび。public/ の静的ファイルを配信する。
+// public/ の静的ファイルを配信する。トップは「買ったつもりの店」、/ukitabi/ は最初の試作「うきたび」。
 // 動画だけは worker.js を通して、部分読み込み（Range）に対応させる。
 {
   "name": "ukitabi",
@@ -7,7 +7,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/film/*.mp4"]
+    "run_worker_first": ["/*.mp4"]
   },
   "routes": [{ "pattern": "ukitabi.cat-and-mountain.com", "custom_domain": true }],
   "workers_dev": true,
