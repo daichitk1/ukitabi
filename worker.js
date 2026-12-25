@@ -2,6 +2,12 @@
 // 動画の要求だけここを通し、頼まれた範囲を 206 で返す。
 export default {
   async fetch(request, env) {
+    // hoshibi.cat-and-mountain.com は、public/hoshibi/ の中身をトップとして返す
+    const url = new URL(request.url);
+    if (url.hostname === 'hoshibi.cat-and-mountain.com') {
+      url.pathname = '/hoshibi' + url.pathname;
+      request = new Request(url, request);
+    }
     const range = /^bytes=(\d*)-(\d*)$/.exec((request.headers.get('range') || '').trim());
     const asked = new Headers(request.headers);
     asked.delete('range');

@@ -1,5 +1,5 @@
 // public/ の静的ファイルを配信する。トップは「買ったつもりの店」、/ukitabi/ は最初の試作「うきたび」。
-// 動画だけは worker.js を通して、部分読み込み（Range）に対応させる。
+// worker.js が、hoshibi の住所を /hoshibi/ に向け、動画を部分読み込み（Range）で返す。
 {
   "name": "ukitabi",
   "main": "worker.js",
@@ -7,9 +7,9 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/*.mp4"]
+    "run_worker_first": true
   },
-  "routes": [{ "pattern": "ukitabi.cat-and-mountain.com", "custom_domain": true }],
+  "routes": [{ "pattern": "ukitabi.cat-and-mountain.com", "custom_domain": true }, { "pattern": "hoshibi.cat-and-mountain.com", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": false
 }
