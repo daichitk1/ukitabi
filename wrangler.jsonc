@@ -1,0 +1,15 @@
+// うきたび。public/ の静的ファイルを配信する。
+// 動画だけは worker.js を通して、部分読み込み（Range）に対応させる。
+{
+  "name": "ukitabi",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/film/*.mp4"]
+  },
+  "routes": [{ "pattern": "ukitabi.cat-and-mountain.com", "custom_domain": true }],
+  "workers_dev": true,
+  "preview_urls": false
+}
