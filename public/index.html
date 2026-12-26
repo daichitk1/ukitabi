@@ -130,6 +130,10 @@ main { padding: 0 var(--pad); }
 
 /* ---- 窓口。選んだ枠がひらいて、日にちや席を決める ---- */
 dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--ink); }
+#save-error { width: min(26rem, 92vw); height: auto; max-height: 92dvh; margin: auto; padding: 20px; background: var(--paper); }
+#save-error::backdrop { background: #16130b99; }
+#save-error h2 { margin: 0; font-size: 1.2rem; }
+#save-error button { width: 100%; }
 #desk { background: transparent; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 60px 0 190px; } #desk::backdrop { background: transparent; }
 #desk > .pic { position: sticky; top: 0; height: min(40dvh, 100vw); min-height: 210px; }
 #desk > .pic > * { object-position: 50% 36%; }
@@ -287,6 +291,7 @@ dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-heigh
 <div class="floor">
 <section class="counter" aria-label="受付">
   <h1>もし200億円<wbr>あったら、<wbr>何する？</h1>
+  <p id="save-note" role="status" hidden>保存せずに遊んでいます。ページを離れると今回の変更は消えます。</p>
   <div class="give" data-give>
     <p>ごっこ円で、お金持ちの遊びを買ったつもりになれる店です。本当のお金は1円も動きません。</p>
     <button class="buy" type="button" data-grant>ごっこ円を200億もらう</button>
@@ -442,6 +447,13 @@ dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-heigh
     <p class="t-cred" data-ecred></p>
   </div>
 </dialog>
+<dialog id="save-error" aria-labelledby="save-title" aria-describedby="save-reason">
+  <h2 id="save-title">通帳と券を保存できませんでした</h2>
+  <p id="save-reason"></p>
+  <button type="button" class="buy" id="save-retry">もう一度保存する</button>
+  <button type="button" class="plain" id="save-temporary">今回は保存せずに遊ぶ</button>
+  <button type="button" class="plain" id="save-cancel">操作を取り消す</button>
+</dialog>
 <script>
 {
   // ---- 店の中身。値段や選べるものを替えるときは、ここを直す（売り場の札と「値段のもと」は上のHTML） ----
@@ -516,9 +528,52 @@ dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-heigh
 
   // ---- 記録。ごっこ円、通帳、券 ----
   const blank = () => ({ given: false, bal: 0, lines: [], tickets: [] });
-  let S = blank();
-  try { const v = JSON.parse(localStorage.getItem('tsumori-1') || 'null'); if (v && Number.isFinite(v.bal) && Array.isArray(v.lines) && Array.isArray(v.tickets)) { S = { ...blank(), ...v }; S.tickets = S.tickets.filter(t => TOURS[t.id]?.open); } } catch {}
-  const keep = () => { try { localStorage.setItem('tsumori-1', JSON.stringify(S)); } catch {} };
+  const saveKey = 'tsumori-1';
+  const saveError = $('#save-error');
+  let S = blank(), lastSaved, temporary = false;
+  try {
+    const raw = localStorage.getItem(saveKey);
+    const v = raw === null ? blank() : JSON.parse(raw);
+    if (v && Number.isFinite(v.bal) && Array.isArray(v.lines) && Array.isArray(v.tickets)) {
+      S = { ...blank(), ...v, tickets: v.tickets.filter(t => TOURS[t.id]?.open) };
+      lastSaved = raw;
+    }
+  } catch { /* 読み取れなかった記録は上書きしない */ }
+
+  // 通常は保存後に反映。明示的に一時利用を選んだ場合は以後の書き込みを止める。
+  function keep(next, retry) {
+    if (temporary) {
+      S = next;
+      return true;
+    }
+    let reload = false;
+    let reason = '端末の空き容量とブラウザの保存設定を確認してください。';
+    try {
+      if (lastSaved === undefined || localStorage.getItem(saveKey) !== lastSaved) {
+        reason = '保存済みの記録を確認できません。ページを読み直してください。';
+        reload = true;
+      } else {
+        const raw = JSON.stringify(next);
+        localStorage.setItem(saveKey, raw);
+        lastSaved = raw;
+        S = next;
+        return true;
+      }
+    } catch { /* 保存前の通帳と券を維持 */ }
+    $('#save-reason').textContent = '今回の操作は反映されていません。' + reason;
+    const button = $('#save-retry');
+    button.textContent = reload ? 'ページを読み直す' : 'もう一度保存する';
+    button.onclick = () => { saveError.close(); if (reload) location.reload(); else retry(); };
+    $('#save-temporary').onclick = () => {
+      saveError.close();
+      temporary = true;
+      $('#save-note').hidden = false;
+      retry();
+    };
+    saveError.showModal();
+    return false;
+  }
+  $('#save-cancel').onclick = () => saveError.close();
   const stampDay = () => { const d = new Date(); return `${d.getMonth() + 1}-${String(d.getDate()).padStart(2, '0')}`; };
 
   // ---- 音。はじめは出さない。ボタンで切り替える ----
@@ -578,7 +633,11 @@ dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-heigh
   }
   // 無料でもらえるごっこ円。もらえるのは、やり直すまで1回だけ
   function give() {
-    if (S.given) return; const was = S.bal; S.given = true; S.first = stampDay(); S.bal += GIFT; S.lines.push({ d: stampDay(), t: '200億 受取', out: 0, bal: S.bal }); keep(); sound('bell'); rain();
+    if (S.given) return;
+    const was = S.bal, bal = was + GIFT, first = stampDay();
+    const line = { d: first, t: '200億 受取', out: 0, bal };
+    if (!keep({ ...S, given: true, first, bal, lines: [...S.lines, line] }, () => { give(); if (desk.open) tally(); })) return;
+    sound('bell'); rain();
     print(draw(was, true));
   }
   function rain() {
@@ -590,7 +649,10 @@ dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-heigh
     (desk.open ? desk : document.body).append(box); setTimeout(() => box.remove(), 3900);
   }
   $('[data-grant]').addEventListener('click', () => { give(); $('#h-shelf').scrollIntoView({ block: 'nearest' }); });
-  $('[data-reset]').addEventListener('click', () => { const was = S.bal; S = blank(); keep(); $('[data-book]').classList.remove('all'); $('[data-all]').textContent = 'ぜんぶ見る'; draw(was); scrollTo({ top: 0 }); $('[data-grant]').focus({ preventScroll: true }); });
+  $('[data-reset]').addEventListener('click', function reset() {
+    const was = S.bal;
+    if (!keep(blank(), reset)) return;
+    $('[data-book]').classList.remove('all'); $('[data-all]').textContent = 'ぜんぶ見る'; draw(was); scrollTo({ top: 0 }); $('[data-grant]').focus({ preventScroll: true }); });
 
   // ---- 動画。直接開けないときは、丸ごと読み込んでから開く ----
   function feed(v, url, at = 0) {
@@ -670,9 +732,12 @@ dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-heigh
   desk.addEventListener('close', () => { turn++; dvid.dataset.go = ''; dvid.pause(); root.classList.remove('locked'); issueBox.hidden = true; $('.rain')?.remove(); sync(); (opener?.isConnected ? opener : $('#h-shelf')).focus?.({ preventScroll: true }); });
 
   function buy() {      // 買ったつもりにする。できたら true
-    const t = TOURS[cur], o = order(); if (!S.given || o.cost > S.bal) return false; const was = S.bal; S.bal -= o.cost;
-    const tk = { no: S.tickets.length + 1, id: cur, when: o.when, seat: o.seat, qty: o.qty, cost: o.cost, bal: S.bal, used: false };
-    S.tickets.push(tk); S.lines.push({ d: stampDay(), t: `${t.short} ${o.qty}`, out: o.cost, bal: S.bal }); keep(); draw(was); sound('tap');
+    const t = TOURS[cur], o = order(); if (!S.given || o.cost > S.bal) return false; const was = S.bal, bal = was - o.cost;
+    const tk = { no: S.tickets.length + 1, id: cur, when: o.when, seat: o.seat, qty: o.qty, cost: o.cost, bal, used: false };
+    const line = { d: stampDay(), t: `${t.short} ${o.qty}`, out: o.cost, bal };
+    const next = { ...S, bal, tickets: [...S.tickets, tk], lines: [...S.lines, line] };
+    if (!keep(next, () => (buyGo.hidden ? buyBtn : buyGo).click())) return false;
+    draw(was); sound('tap');
     feed(film, `film/${cur}-show-${shape()}.mp4`); issue(tk); return true;
   }
   buyBtn.addEventListener('click', () => { if (!TOURS[cur].open) return desk.close(); if (!S.given) { give(); tally(); return; } buy(); });
@@ -710,7 +775,16 @@ dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-heigh
     stub.addEventListener('pointerup', drop); stub.addEventListener('pointercancel', drop);
   }
   async function tear() {
-    if (torn || !ticket) return; torn = true; const my = turn, tk = ticket, stub = $('[data-stub]'); sound('tear'); const a = stub.style.transform || 'none';
+    if (torn || !ticket || saveError.open) return;
+    const stub = $('[data-stub]');
+    const tk = { ...ticket, used: true };
+    if (!keep({ ...S, tickets: S.tickets.map(t => t === ticket ? tk : t) }, tear)) {
+      stub.style.transform = '';
+      return;
+    }
+    torn = true;
+    draw();
+    const my = turn; sound('tear'); const a = stub.style.transform || 'none';
     move(stub, [{ transform: a }, { transform: 'translate(14px, 26px) rotate(20deg)', offset: .3 }, { transform: 'translate(60px, 90vh) rotate(52deg)' }], 720, 'cubic-bezier(.4, 0, .9, .7)', { fill: 'forwards' });
     await nap(560); if (my === turn) play(tk);
   }
@@ -734,7 +808,7 @@ dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-heigh
     if (n !== cue) { cue = n; $('[data-cap]').textContent = c[n][1]; $('[data-capsub]').textContent = c[n][2]; }
   }
   function play(tk) {
-    on = tk; tk.used = true; keep(); draw(); cue = -1; const id = tk.id, c = SHOWS[id].cues;
+    on = tk; cue = -1; const id = tk.id, c = SHOWS[id].cues;
     endBox.hidden = true; theatre.classList.remove('done'); $$('.deck, .bars', theatre).forEach(e => { e.hidden = false; }); $('#t-name').textContent = TOURS[id].name; $('[data-tcred]').textContent = SHOWS[id].cred; $('[data-ecred]').textContent = SHOWS[id].cred.replace('。映像に音はありません', '');
     $('[data-still]').src = `film/${id}-${shape()}.webp`; feed(film, `film/${id}-show-${shape()}.mp4`); try { film.currentTime = 0; } catch {}
     bars.replaceChildren(...c.map((q, i) => { const b = document.createElement('i'); b.style.flex = (c[i + 1]?.[0] ?? q[0] + 4.5) - q[0]; return b; }));
