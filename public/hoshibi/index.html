@@ -1,15 +1,89 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>星灯（ほしび）宇宙旅行シミュレーター</title>
-<meta name="claude:search" content="架空のスペースシャトルに乗って打ち上げから地球一周を体験する、ブラウザの宇宙旅行シミュレーター。旅行プランを選び、搭乗券を受け取り、客室の窓から夕暮れの発射場、大気の色の変化、夜の地球、日の出を眺める。操縦はせず、見回しと窓に寄る操作だけ。宇宙旅行体験、宇宙飛行シミュレーション。">
-  <script type="module" crossorigin src="./assets/index-Dpu3RqPz.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Gc3W8tJS.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#070d17">
+  <meta name="description" content="星灯（ほしび）は窓辺の席から宇宙を旅するシミュレーターです。地球一周は軽量版でも。月、火星、木星・土星への旅は3Dで楽しめます。">
+  <title>星灯（ほしび）宇宙旅行シミュレーター</title>
+  <link rel="icon" href="./boarding/mark.svg">
+  <link rel="stylesheet" href="./boarding/port.css">
+  <script type="module" src="./boarding/port.js"></script>
 </head>
 <body>
-<canvas id="view"></canvas>
-<div id="ui"></div>
+  <main id="port">
+    <img class="horizon" src="./boarding/dawn.webp" alt="" fetchpriority="high">
+    <div class="shell">
+      <header class="mast">
+        <div class="brand"><img src="./boarding/mark.svg" width="38" height="38" alt="">星灯<span>HOSHIBI</span></div>
+        <nav aria-label="メニュー">
+          <button type="button" id="audio" aria-label="音声"></button>
+          <button type="button" data-panel="settings" aria-label="設定"><i data-icon="settings"></i><span>設定</span></button>
+          <button type="button" data-panel="help" aria-label="遊び方"><i data-icon="help"></i><span>遊び方</span></button>
+        </nav>
+      </header>
+      <section class="intro">
+        <p class="kicker">宇宙旅行シミュレーター</p>
+        <h1>窓辺の席から、宇宙へ。</h1>
+        <p>操縦はすべておまかせ。<wbr>窓の外を眺めながら、宇宙を旅しましょう。</p>
+      </section>
+      <noscript>搭乗手続きにはJavaScriptを有効にしてください。</noscript>
+      <form id="booking">
+        <section aria-labelledby="destTitle">
+          <div class="section-head">
+            <h2 id="destTitle">行き先を選ぶ</h2>
+            <button class="more" type="button" data-panel="route">航路の詳細 <i data-icon="chevron"></i></button>
+          </div>
+          <div class="destinations" id="destinations"></div>
+        </section>
+        <section class="choices" aria-label="フライトの設定">
+          <fieldset><legend><i data-icon="layers"></i>体験モード</legend>
+            <div class="switch">
+              <label><input type="radio" name="mode" value="3d"><span>通常版 <small>3D</small></span></label>
+              <label><input type="radio" name="mode" value="lite"><span>軽量版 <small>Lite</small></span></label>
+            </div>
+            <p id="modeTip" aria-live="polite"></p>
+          </fieldset>
+          <fieldset><legend><i data-icon="window"></i>窓側の席</legend>
+            <div class="switch">
+              <label><input type="radio" name="seat" value="earth"><span>地球側</span></label>
+              <label><input type="radio" name="seat" value="stars"><span>星空側</span></label>
+            </div>
+            <p id="seatTip"></p>
+          </fieldset>
+          <fieldset><legend><i data-icon="clock"></i>旅のペース</legend>
+            <div class="switch">
+              <label><input type="radio" name="pace" value="auto"><span>おまかせ</span></label>
+              <label><input type="radio" name="pace" value="slow"><span>ゆっくり</span></label>
+              <label><input type="radio" name="pace" value="fast"><span>すぐ着く</span></label>
+            </div>
+            <p id="paceTip"></p>
+          </fieldset>
+        </section>
+        <div class="actions">
+          <div class="itinerary"><i data-icon="flight"></i><div><span id="flightName"></span><p id="flightInfo"></p></div></div>
+          <button class="gold" type="submit"><i data-icon="ticket"></i>搭乗券を受け取る<i data-icon="arrow"></i></button>
+        </div>
+      </form>
+      <footer><span>運航　汐見宇宙航路（架空）</span><button type="button" data-panel="credits">出典と注記</button></footer>
+    </div>
+  </main>
+  <dialog id="panel" aria-labelledby="panelTitle">
+    <div class="popup"><header><h2 id="panelTitle"></h2><button type="button" data-close aria-label="閉じる"><i data-icon="x"></i></button></header>
+      <div id="content"></div>
+    </div>
+  </dialog>
+  <section id="status" hidden aria-live="polite">
+    <img src="./boarding/mark.svg" width="54" height="54" alt="">
+    <h2>搭乗の準備をしています</h2>
+    <p></p>
+    <div class="loader"></div>
+    <div class="recovery">
+      <a id="back" href="./">計画に戻る</a>
+      <a id="fallback" href="?mode=lite">軽量版で地球一周</a>
+    </div>
+  </section>
+  <canvas id="view" hidden></canvas>
+  <div id="ui" hidden></div>
 </body>
 </html>

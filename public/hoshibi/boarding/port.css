@@ -1,0 +1,253 @@
+/* Only the terminal and its dialogs. The original 3D cockpit owns #ui and #view. */
+:root {
+  color-scheme:dark;
+  --paper:#f5f3ee;
+  --gold:#efcf94;
+  --quiet:#aab5c7;
+  --rule:rgba(180,202,230,.19);
+  --mincho:"Hiragino Mincho ProN","Yu Mincho",YuMincho,"Noto Serif CJK JP",serif;
+  --gothic:"Hiragino Sans","Yu Gothic",YuGothic,"Noto Sans CJK JP",system-ui,sans-serif;
+}
+[hidden] {display:none!important}
+body {margin:0;background:#060b14;color:var(--paper);font-family:var(--gothic)}
+body:has(dialog[open]) {overflow:hidden}
+:where(#port,#panel,#status,#lite),:where(#port,#panel,#status,#lite) * {box-sizing:border-box}
+:where(#port,#panel,#status,#lite) :is(h1,h2,h3,p,fieldset,legend) {padding:0;margin:0;border:0}
+:where(#port,#panel,#status,#lite) :is(button,select,a) {
+  background:none;color:inherit;font:inherit;border:0;padding:0;cursor:pointer;
+  text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  transition:color .18s,background-color .18s,border-color .18s,filter .18s;
+  touch-action:manipulation;
+}
+:where(#port,#panel,#status,#lite) :is(button,a,select):focus-visible,
+#booking input:focus-visible+span {outline:2px solid #fff;outline-offset:4px}
+:where(#port,#panel,#lite) svg {flex:none;vertical-align:middle}
+#port {
+  min-height:100svh;position:relative;isolation:isolate;overflow:hidden;
+  background:linear-gradient(170deg,#02050a 0%,#080f1c 60%,#050911 100%);
+  --top:clamp(76px,9vh,102px);
+  --hero:clamp(212px,min(30.5vh,22vw),340px);
+}
+.horizon {
+  position:absolute;top:0;right:0;width:100%;height:calc((var(--hero) + var(--top))*1.59);
+  object-fit:cover;object-position:69% 45%;z-index:-2;
+  mask-image:linear-gradient(black 48%,rgba(0,0,0,.68) 67%,transparent 99%);
+}
+#port:before {
+  position:absolute;inset:0;content:"";z-index:-1;
+  background:linear-gradient(90deg,rgba(4,8,16,.7),rgba(4,9,17,.48) 26%,transparent 59%);
+}
+.shell {width:min(86.5%,1180px);margin:auto;min-height:100svh;display:flex;flex-direction:column}
+.mast,.mast nav,.brand,.section-head,.actions,.itinerary,footer,.popup header,#booking legend {display:flex;align-items:center}
+.mast,.section-head,.actions,.popup header,footer {justify-content:space-between}
+.mast {height:var(--top);border-bottom:1px solid rgba(202,213,230,.14)}
+.brand {gap:11px;font:500 26px var(--mincho);letter-spacing:.11em;white-space:nowrap}
+.brand span {font:12px Georgia,serif;letter-spacing:.27em;color:var(--gold);margin-top:4px}
+.mast nav {gap:clamp(16px,2.5vw,37px);font-size:13px;letter-spacing:.05em}
+.mast button {height:42px;color:#e6e9f1}
+.mast button:hover,.more:hover,footer button:hover,#panel button:hover,#status a:hover {color:var(--gold)}
+.mast svg {width:18px;height:18px}
+.intro {height:var(--hero);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-shadow:0 2px 10px #020916}
+.intro .kicker {display:flex;align-items:center;gap:14px;color:var(--gold);font-size:13px;letter-spacing:.22em}
+.kicker:before {content:"";width:34px;height:1px;background:currentColor}
+.intro h1 {font:400 clamp(36px,3.7vw,58px)/1.42 var(--mincho);letter-spacing:.08em;margin:14px 0}
+.intro p:last-child {color:#d1d9e3;letter-spacing:.05em;font-size:clamp(13px,1.05vw,16px);line-height:1.9}
+#booking {padding-bottom:10px}
+.section-head {margin-bottom:14px}
+.section-head h2,.choices legend {font-size:16px;font-weight:500;letter-spacing:.08em}
+.section-head .more {font-size:13px;gap:3px;color:#d1deef;padding:5px 0}
+.section-head .more:hover {color:var(--gold)}
+.more svg {width:15px}
+.destinations {display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,1.3vw,20px)}
+#booking label {display:block;position:relative;cursor:pointer;min-width:0;touch-action:manipulation}
+#booking input {position:absolute;width:1px;height:1px;opacity:0}
+.destination {
+  display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;justify-content:center;
+  height:clamp(129px,min(17vh,11.5vw),176px);padding:0 clamp(15px,1.6vw,23px);
+  border-radius:13px;border:1px solid #364253;background:linear-gradient(112deg,#111e31,#050a12 78%);
+  transition:border-color .2s,box-shadow .2s;
+}
+.destination:before {
+  content:"";position:absolute;inset:0;z-index:-3;
+  background:radial-gradient(ellipse at 80% 75%,var(--glow,#2768b3) 0%,transparent 66%);
+  opacity:.26;
+}
+.destination[data-id=moon] {--glow:#898884}
+.destination[data-id=mars] {--glow:#a84b30}
+.destination[data-id=saturn] {--glow:#a58461}
+.destination img {position:absolute;z-index:-2;width:65%;height:auto;right:-16%;top:15%;transition:transform .4s}
+.destination[data-id=saturn] img {width:86%;right:-23%;top:12%}
+.destination:after {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b1421d9 0%,#0b142133 44%,transparent 69%)}
+.destination .en {font:11px/1.3 Arial,sans-serif;letter-spacing:.14em;color:#bbc7d6}
+.destination strong {margin:6px 0 0;font:500 clamp(21px,1.85vw,28px)/1.4 var(--mincho);letter-spacing:.045em;text-shadow:1px 1px 4px #070b10}
+.destination .duration {font-size:13px;letter-spacing:.04em;display:flex;gap:6px;align-items:center;color:#e0e8f4;margin-top:clamp(12px,2vh,22px)}
+.duration svg {width:15px;height:15px}
+.destination .tick {
+  position:absolute;top:13px;right:13px;display:grid;place-items:center;color:#0b1420;
+  width:19px;height:19px;border:1px solid #95a0ae8a;border-radius:50%;background:#050b1359;
+}
+.tick svg {opacity:0;width:14px;stroke-width:2.6}
+label:hover .destination {border-color:#99abc2}
+label:hover .destination img {transform:scale(1.04)}
+:checked+.destination {box-shadow:inset 0 0 0 .5px var(--gold),0 0 22px #eecb7b0d;border-color:var(--gold)!important}
+:checked+.destination .tick {background:var(--gold);border-color:transparent}
+:checked+.destination .tick svg {opacity:1}
+:checked+.destination .en {color:var(--gold)}
+.choices {display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:clamp(20px,3vw,50px);margin:clamp(27px,4.2vh,48px) 0 clamp(19px,3.7vh,40px)}
+.choices fieldset {min-width:0}
+.choices legend {gap:9px;margin-bottom:14px;font-size:15px}
+.choices legend svg {color:var(--gold);width:18px}
+.switch {display:flex;background:#0a121f;border:1px solid #2e3a4c;border-radius:9px;padding:4px}
+.switch label {flex:1}
+.switch span {display:flex;align-items:center;justify-content:center;gap:6px;min-height:39px;font-size:14px;color:#b6c3d4;white-space:nowrap;border-radius:6px;transition:background .18s}
+.switch small {font:12px Arial,sans-serif;letter-spacing:.04em}
+.switch :checked+span {background:#273449;color:#fff;box-shadow:0 1px 4px #0004,inset 0 0 0 1px #cedfff17}
+.switch input:disabled+span {opacity:.35;cursor:not-allowed}
+.switch label:hover input:not(:disabled,:checked)+span {background:#162030}
+.choices p {color:var(--quiet);font-size:12px;margin-top:10px;line-height:1.65;letter-spacing:.02em}
+.actions {border-top:1px solid var(--rule);gap:24px;padding:clamp(22px,3.4vh,36px) 0}
+.itinerary {gap:17px}
+.itinerary svg {height:26px;width:26px;color:var(--gold);stroke-width:1.35}
+#flightName {font-size:16px;letter-spacing:.06em}
+#flightName small {font:14px Arial,sans-serif;letter-spacing:.09em;color:var(--gold);margin-right:14px}
+.itinerary p {font-size:13px;color:var(--quiet);margin-top:6px;letter-spacing:.04em}
+:is(#port,#panel,#lite) .gold {
+  color:#201c15;background:linear-gradient(115deg,#f7dfb2,#ebc485);font-weight:600;
+  padding:0 25px;height:56px;border-radius:9px;gap:13px;letter-spacing:.075em;font-size:16px;min-width:min(310px,100%);
+  box-shadow:inset 0 1px #fff6,0 5px 22px #080a1461;
+}
+.gold svg:last-child {margin-left:auto}
+.gold:hover {filter:brightness(1.09)}
+.shell footer {margin-top:auto;font-size:12px;color:#919eb2;letter-spacing:.06em;padding:10px 0 max(env(safe-area-inset-bottom),22px)}
+.shell footer button {padding:6px 0}
+#panel {padding:0;max-width:calc(100% - 32px);width:495px;border-radius:18px;border:1px solid #3d485a;background:#0d1625;color:var(--paper);box-shadow:0 16px 60px #0008;max-height:90dvh}
+#panel::backdrop {background:#02050bbb;backdrop-filter:blur(6px)}
+.popup {padding:28px}
+.popup header {margin-bottom:18px}
+.popup header button {width:36px;height:36px;border-radius:100%;background:#203044}
+.popup h2 {font:500 23px var(--mincho);letter-spacing:.09em}
+#content {font-size:14px;line-height:1.8;color:#c0cada}
+#content h3 {color:var(--gold);font-weight:500;font-size:15px;margin:18px 0 6px}
+#content ul {padding-left:1.25em}
+#content li::marker {color:var(--gold)}
+#content details {padding:13px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+#content summary {cursor:pointer;color:#e8eff7}
+#content label {display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:58px;border-top:1px solid var(--rule);cursor:pointer}
+#content input {width:21px;height:21px;accent-color:var(--gold)}
+#content select {border:1px solid #415168;padding:6px 10px;border-radius:6px;background:#142032}
+#content .subtitle {color:var(--quiet);font-size:12px}
+#panel[data-type=ticket] {width:720px}
+.boarding-pass {display:grid;grid-template-columns:1fr 135px;background:#f0e7d5;color:#1e2430;border-radius:10px;position:relative}
+.pass-main {padding:24px}
+.pass-title {display:flex;justify-content:space-between;align-items:center;font-family:var(--mincho);font-size:17px}
+.pass-title small {font:11px Arial,sans-serif;letter-spacing:.14em}
+.pass-route {display:flex;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid #28334a45}
+.pass-route b {font:500 24px var(--mincho);white-space:nowrap}
+.pass-route span {flex:1;display:flex;align-items:center;gap:4px}
+.pass-route span:before,.pass-route span:after {content:"";flex:1;border-top:1px dashed #42485985}
+.pass-fields {display:grid;grid-template-columns:repeat(3,auto);gap:16px;padding-top:20px;line-height:1.5}
+.pass-fields small,.stub small {font:10px/1.6 var(--gothic);color:#5d6167;display:block;letter-spacing:.07em}
+.stub {border-left:2px dashed #303a5359;position:relative;padding:22px 18px;text-align:center;display:flex;align-items:center;justify-content:space-between;flex-direction:column;font:600 25px Arial,sans-serif}
+.stub:before,.stub:after {position:absolute;content:"";height:20px;width:20px;border-radius:50%;background:#0d1625;left:-11px;top:-10px}
+.stub:after {top:auto;bottom:-10px}
+.barcode {height:35px;width:100%;background:repeating-linear-gradient(90deg,#24242a 0 2px,transparent 2px 5px,#24242a 5px 9px,transparent 9px 11px,#24242a 11px 12px,transparent 12px 15px,#24242a 15px 18px,transparent 18px 20px)}
+#content .ticket-note {font-size:12px;color:var(--quiet);margin:15px 0 22px}
+#content .ticket-cta {display:flex;justify-content:space-between;align-items:center;gap:16px}
+#content .ticket-cta .gold {min-width:180px}
+#status {inset:0;position:fixed;z-index:20000;background:#060d18;display:flex;gap:18px;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:var(--gothic);padding:25px}
+#status h2 {font:400 23px var(--mincho);letter-spacing:.06em}
+#status p {color:var(--quiet);font-size:14px}
+#status .loader {height:2px;width:min(230px,80%);background:#313c4b;overflow:hidden}
+.loader:before {content:"";display:block;width:45%;height:100%;background:var(--gold);animation:load 1.8s infinite ease-in-out}
+@keyframes load {from{transform:translateX(-100%)}to{transform:translateX(225%)}}
+.recovery {display:flex;gap:25px;font-size:14px;color:var(--gold);margin-top:15px}
+@media(max-width:1050px) {
+  .shell {width:91%}
+  .destination .en {font-size:10px;letter-spacing:.085em}
+  .destination img {top:22%;width:73%;right:-23%}
+  .destination[data-id=saturn] img {width:91%;top:31%}
+  .choices {gap:16px;grid-template-columns:1fr 1fr 1.21fr}
+  .switch span {font-size:13px}
+}
+@media(max-width:850px) {
+  #port {--top:68px;--hero:228px}
+  .destinations {grid-template-columns:repeat(2,1fr)}
+  .destination {height:122px}
+  .destination img {width:185px;top:10%;right:-32px}
+  .destination[data-id=saturn] img {width:207px;top:10%;right:-32px}
+  .choices {grid-template-columns:1fr;gap:23px}
+  .choices legend {margin-bottom:10px}
+  .choices p {margin-top:7px}
+  .intro p:last-child {max-width:340px}
+  .actions {flex-wrap:wrap}
+}
+@media(max-width:620px) {
+  #port {--top:63px;--hero:227px}
+  .shell {width:calc(100% - 40px)}
+  .brand {gap:7px;font-size:21px}
+  .brand img {height:31px;width:31px}
+  .brand span {font-size:10px;letter-spacing:.2em}
+  .mast nav {gap:5px}
+  .mast nav button {height:40px;width:36px}
+  .mast nav span {display:none}
+  .mast svg {height:20px;width:20px}
+  .horizon {height:365px;object-position:71% center}
+  #port:before {background:linear-gradient(90deg,#050b16b0,#050a1370 39%,#070b1400 90%)}
+  .intro {justify-content:flex-start;padding-top:38px}
+  .intro .kicker {font-size:11px;gap:10px;letter-spacing:.14em}
+  .intro h1 {font-size:clamp(22px,6.7vw,33px);margin:14px 0;letter-spacing:.03em}
+  .intro p:last-child {max-width:19em;font-size:12px;line-height:1.9;text-shadow:0 1px 6px #050a13,0 1px 6px black}
+  .section-head {margin-bottom:9px}
+  .section-head h2 {font-size:15px}
+  .section-head .more {font-size:12px}
+  .destination {height:117px;padding:0 12px;border-radius:10px}
+  .destination img {width:77%;right:-25%;top:31%}
+  .destination[data-id=saturn] img {width:100%;top:34%;right:-37%}
+  .destination strong {font-size:18px;margin-top:7px}
+  .destination .en {font-size:9px}
+  .destination .tick {width:15px;height:15px;top:10px;right:10px}
+  .tick svg {width:12px}
+  .destination .duration {font-size:12px;gap:4px}
+  .choices {margin:28px 0;gap:21px}
+  .choices legend {font-size:14px}
+  .switch span {min-height:38px}
+  .actions {flex-direction:column;align-items:stretch;gap:19px;padding:18px 0}
+  .itinerary {gap:13px}
+  .itinerary p {font-size:12px}
+  .shell footer {font-size:11px}
+  .popup {padding:20px}
+  .boarding-pass {display:block}
+  .pass-main {padding:16px}
+  .pass-title {font-size:15px}
+  .pass-title small {font-size:9px}
+  .pass-route b {font-size:18px}
+  .pass-fields {grid-template-columns:1fr 1fr;gap:10px;font-size:13px;padding-top:13px}
+  .stub {border-top:2px dashed #303a5359;border-left:0;flex-direction:row;font-size:17px;padding:13px 20px}
+  .barcode {width:34%}
+  .stub:after {left:auto;right:-10px;top:-10px}
+  #content .ticket-cta .gold {min-width:125px;font-size:14px;padding:0 15px}
+}
+@media(max-width:360px) {
+  .shell {width:calc(100% - 28px)}
+  .brand span {display:none}
+  .destination {padding:0 8px}
+  .destination .tick {right:6px;top:7px}
+  .destination .en {font-size:8px}
+  .destination strong {font-size:16px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .destination img {transition:none}
+  .loader:before {animation:none;width:100%}
+}
+@media(min-width:851px) and (max-height:780px) {
+  #port {--top:64px;--hero:clamp(185px,28vh,215px)}
+  .choices {margin:23px 0 18px}
+  .actions {padding:18px 0}
+  .intro h1 {margin:9px 0}
+}
+@media(max-width:620px) {
+  .horizon {object-position:64% center;top:36px;mask-image:linear-gradient(transparent,#000 23%,#000 54%,transparent 96%)}
+  .intro {padding-top:25px}
+  .intro p:last-child {max-width:18em}
+  .itinerary p {letter-spacing:0}
+}

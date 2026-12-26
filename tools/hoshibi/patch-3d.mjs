@@ -1,0 +1,244 @@
+/**
+ * Rebuild the deployed Three.js file without editing its minified code by hand.
+ *
+ * Run `node tools/hoshibi/patch-3d.mjs` or add --check for a read-only check.
+ * The original sources are not in this repository. Treat the exact historical
+ * bundle as input, not the older hoshibi mirror (which has different defaults).
+ * Re-checking a generated file also works in a checkout with no Git history.
+ * To change the transformations, keep the original commit locally or restore
+ * its unmodified bundle first so that every edit can be replayed from scratch.
+ */
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const asset = 'public/hoshibi/assets/index-Dpu3RqPz.js';
+const file = resolve(root, asset);
+const revision = 'e0a2543863747a5655a1cdd9f2bbd85238f28e45';
+const original = 'a8ca618d5699cbc54552a92e0a7664d228046dc073e23edbe74b0bbb19c2861a';
+const digest = text => createHash('sha256').update(text).digest('hex');
+const current = readFileSync(file, 'utf8');
+const generator = digest(readFileSync(new URL(import.meta.url)));
+const pristine = digest(current) === original;
+
+// Never silently discard manual edits. The footer checks the whole generated
+// payload, including all of the engine and application code left untouched.
+if (!pristine) {
+  const footer = /\n\/\/ hoshibi-generated sha256:([a-f0-9]{64})(?: generator:([a-f0-9]{64}))?\n$/.exec(current);
+  if (!footer || digest(current.slice(0, footer.index)) !== footer[1]) {
+    throw new Error('Unrecognized 3D bundle. Review local changes before regenerating.');
+  }
+  if (footer[2] === generator) {
+    console.log('3D bundle verified.');
+    process.exit(0);
+  }
+}
+let source = pristine ? current : execFileSync('git', ['show', revision + ':' + asset], {
+  cwd: root, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8'
+});
+if (digest(source) !== original) throw new Error('The original bundle does not match the expected release.');
+
+function patch(label, before, after) {
+  if (!source.includes(before) || source.indexOf(before) !== source.lastIndexOf(before)) {
+    throw new Error('Expected exactly one match for ' + label);
+  }
+  source = source.replace(before, () => after);
+}
+
+// Share the query between the environment, cabin and journey. A selected ticket
+// takes precedence over stale query values. Keep old camera/time/phase URLs intact.
+patch('boarding', 'tY=new URLSearchParams(location.search);p2.debug=', `tY=new URLSearchParams(location.search);
+const hbTicket=window.hoshibiBoarding;
+if(hbTicket){
+  for(const [key,options] of Object.entries({
+    plan:['leo','moon','mars','saturn'],seat:['earth','stars'],pace:['auto','slow','fast']
+  })){
+    if(!options.includes(hbTicket[key])) throw new Error('Invalid ticket '+key);
+    tY.set(key,hbTicket[key]);
+  }
+}
+p2.debug=`);
+patch('seat before cabin build', 'let n=new URLSearchParams(location.search),r=new Ti;r.name=`cabin`',
+  'let n=tY,r=new Ti;r.name=`cabin`');
+patch('planet destination', 'let u=fA.get(`plan`),d=', 'let u=tY.get(`plan`),d=');
+patch('ticket already accepted', 'N=Sq({S:e,root:t,onBoard:F,onOpen:e=>M.togglePanel(e)})',
+  'N=hbTicket?{show(){h2.emit("preload-people")},hide(){}}:Sq({S:e,root:t,onBoard:F,onOpen:e=>M.togglePanel(e)})');
+// Cabin initialization is already awaited by hoshibiReady. A failed cabin
+// must not also reject the independent, fire-and-forget crew preload.
+patch('cancel crew on cabin failure', 'await n.ready;for(let i of wF)',
+  'try{await n.ready}catch{return}for(let i of wF)');
+patch('reuse gesture context', 't=new(window.AudioContext||window.webkitAudioContext),E(),e.audio.started=!0',
+  't=window.hoshibiAudioContext||new(window.AudioContext||window.webkitAudioContext),E(),e.audio.started=!0');
+
+// Restore quality before constructing textures, shadow maps or render targets.
+// The old late restore changed the selector alone, leaving the engine on medium.
+patch('quality bootstrap',
+  'var oY=[{dpr:.75,msaa:0},{dpr:1,msaa:4},{dpr:1.5,msaa:4}],sY=tY.get(`q`);sY!==null&&(p2.settings.quality=+sY),p2.quality=p2.settings.quality===`auto`?1:+p2.settings.quality;',
+  `const oY=[
+  {dpr:.75,msaa:0,pixels:921600},
+  {dpr:1,msaa:4,pixels:2073600},
+  {dpr:1.5,msaa:4,pixels:8294400}
+];
+function hbQuality(value){
+  if(value==='auto')return value;
+  if([0,1,2,'0','1','2'].includes(value))return Number(value);
+}
+function hbSavedQuality(){
+  try{return hbQuality(JSON.parse(localStorage.getItem('hoshibi.settings'))?.quality)}catch{}
+}
+p2.settings.quality=hbQuality(hbTicket?.quality)??hbQuality(tY.get('q'))??hbSavedQuality()??'auto';
+p2.quality=p2.settings.quality==='auto'?1:p2.settings.quality;`);
+// The "low" asset tier is locked during a flight. Changing the render
+// resolution in the cabin must not interrupt the flight with new downloads.
+patch('low asset paths', 'function hbQuality(value){', `
+const hbLowUrl=path=>path.replace('./assets/','./assets/low/').replace(/\\.\\w+$/,'.webp');
+const hbStartupQuality=hbQuality(hbTicket?.quality)??hbQuality(tY.get('q'))??hbSavedQuality()??'auto';
+function hbTexture(path){
+  if(hbStartupQuality!==0)return path;
+  if(path.startsWith('./assets/earth/') || path===pw.milkywayFallback || path===pw.moonAlbedo[0])return hbLowUrl(path);
+  if(path.startsWith('./assets/people/') && /\\/(skin[MN]?|suitN?|hair|brows|teeth)\\.(jpg|webp)$/.test(path))return hbLowUrl(path);
+  return path;
+}
+function hbQuality(value){`);
+patch('single preference read',
+  "p2.settings.quality=hbQuality(hbTicket?.quality)??hbQuality(tY.get('q'))??hbSavedQuality()??'auto';",
+  "p2.settings.quality=hbStartupQuality;");
+patch('small exterior textures','let o=await ae.loadAsync(t);return o.colorSpace=',
+  'let o=await ae.loadAsync(hbTexture(t));return o.colorSpace=');
+patch('small crew textures','n=3)=>new Promise(r=>o.load(e,e=>{e.flipY=',
+  'n=3)=>new Promise(r=>o.load(hbTexture(e),e=>{e.flipY=');
+patch('small cabin textures','cj.load(sj+e,t,void 0,n)',
+  'cj.load(hbStartupQuality===0?hbLowUrl(sj+e):sj+e,t,void 0,n)');
+patch('precomputed cabin normals','let n=await(await fetch(sj+', 'let n=hbStartupQuality===0?null:await(await fetch(sj+');
+patch('read normal map directly','normalMap:u(dj(r,n[e].strength),!1)',
+  'normalMap:u(hbStartupQuality===0?new sr(r):dj(r,n[e].strength),!1)');
+
+patch('remove late quality restore', 't.quality!=null&&n.get(`q`)===null&&(e.settings.quality=t.quality),t.hud===!1', 't.hud===!1');
+patch('resolution budgets',
+  'let t=Math.min(window.devicePixelRatio||1,2)*e.dpr;p2.settings.quality===`auto`&&(t=Math.min(t,Math.sqrt(2073600/(mY*hY))));',
+  `let limit=e.pixels;
+if(p2.settings.quality==='auto'&&p2.quality===1)limit=1440000;
+let t=Math.min(Math.min(window.devicePixelRatio||1,2)*e.dpr,p2.quality===0?1:Infinity,Math.sqrt(limit/Math.max(1,mY*hY)));`);
+
+// Measure real frame intervals, not the dt capped for simulation. Ignore the
+// initial warm-up and background-tab gap. Only auto can change during a flight.
+// Sustained low frame rate triggers a single downgrade, never an up/down loop.
+patch('adaptive quality',
+  'var eX=0,tX=0,nX=0,rX=4;function iX(e){if(p2.settings.quality!==`auto`||(eX+=e,tX++,(nX+=e)<2))return;let t=eX/tX;nX=tX=eX=0,rX>0?rX--:t>.025&&p2.quality>0&&(h2.emit(`quality`,p2.quality-1),rX=2)}',
+  `let hbLast=0,hbFrames=0,hbElapsed=0;
+function hbResetTiming(){hbLast=hbFrames=hbElapsed=0}
+document.addEventListener('visibilitychange',hbResetTiming);
+h2.on('quality',hbResetTiming);
+function iX(){
+  if(p2.settings.quality!=='auto'||!p2.quality||document.hidden||iY)return;
+  const now=performance.now(),dt=now-hbLast;
+  hbLast=now;
+  if(++hbFrames<=5)return;
+  hbElapsed+=Math.min(dt,250);
+  if(hbElapsed<1600||hbFrames<13)return;
+  if(hbElapsed/(hbFrames-5)>38)h2.emit('quality',0);
+  hbFrames=5;hbElapsed=0;
+}`);
+
+// At low quality skip both halves of the bloom pyramid, including allocation.
+// Keep the final exposure, tone mapping, dithering and fade for every quality.
+patch('bloom textures', 'let s=e,c=a;for(let e=0;e<6;e++)',
+  'let s=e,c=a;for(let e=0;e<(p2.quality===0?0:6);e++)');
+patch('bloom down', 'for(let t=0;t<6;t++){let i=r[t];a.m.uniforms.tSrc.value=c',
+  'for(let t=0;t<r.length;t++){let i=r[t];a.m.uniforms.tSrc.value=c');
+patch('bloom up', 'let l=null;for(let t=5;t>=0;t--)s.m.uniforms.tSrc.value=r[t].texture',
+  'let l=null;for(let t=r.length-1;t>=0;t--)s.m.uniforms.tSrc.value=r[t].texture');
+patch('skip bloom sampling', 'vec3 b = texture2D(tBloom, vUv).rgb;',
+  'vec3 b = bloomAmt > 0.0 ? texture2D(tBloom, vUv).rgb : vec3(0.0);');
+patch('bloom strength', 'u.m.uniforms.bloomAmt.value=o?.03:.07',
+  'u.m.uniforms.bloomAmt.value=l?(o?.03:.07):0');
+
+// Retain animated volume clouds, including launch and reentry. At low quality
+// reduce the ray count, per-ray iterations, and final upsampling kernel only.
+// The normal and high presets retain their existing 4x4 reconstruction.
+patch('cloud integration', 'iA=[64,96,128],aA=[2,4,4]', 'iA=[40,96,128],aA=[2,4,4]');
+patch('cloud buffer', 's.uVolK.value>0){let t=i>=2?2.5:2,',
+  's.uVolK.value>0){let t=i>=2?2.5:i===0?3:2,');
+patch('cloud reconstruction',
+  'for (int k = 0; k < 16; k++){\n          ivec2 o2 = ivec2(k & 3, k >> 2) - 1;',
+  `bool compactCloud = uCSteps <= 40.0;
+        for (int k = 0; k < 16; k++){
+          if (compactCloud && k >= 4) break;
+          ivec2 o2 = compactCloud ? ivec2(k & 1, k >> 1) : ivec2(k & 3, k >> 2) - 1;`);
+
+// Decode the existing compressed assets in native code when possible. Avoid
+// allocating one boxed number per byte of the crew mesh in older browsers.
+patch('mesh and star decoding', 'i=Uint8Array.from(atob(r),e=>e.charCodeAt(0))',
+  `i=Uint8Array.fromBase64?Uint8Array.fromBase64(r):(()=>{
+    const raw=atob(r),bytes=new Uint8Array(raw.length);
+    for(let k=0;k<bytes.length;k++)bytes[k]=raw.charCodeAt(k);
+    return bytes;
+  })()`);
+
+// Start the independent sky, lunar textures and star catalogue alongside Earth.
+// The deployed package only contains the contours, not the former NASA jpg.
+// The moon is optional, preserving the original failure handling.
+patch('sky and stars',
+  'let[n,r,i,a,o]=await Promise.all([oe(pw.earthDay,!0),oe(pw.earthLights,!1),oe(pw.earthTopo,!1),oe(pw.earthWater,!1),oe(pw.earthLand,!1)]),c;try{c=await oe(pw.milkyway,!0),t.exteriorInfo={milkyway:`nasa`}}catch{c=await oe(pw.milkywayFallback,!1),t.exteriorInfo={milkyway:`contours`}}',
+  `let[n,r,i,a,o,c,moonImages,stars]=await Promise.all([
+    oe(pw.earthDay,true),oe(pw.earthLights,false),oe(pw.earthTopo,false),
+    oe(pw.earthWater,false),oe(pw.earthLand,false),oe(pw.milkywayFallback,false),
+    Promise.all([oe(pw.moonAlbedo[0],true),oe(pw.moonHeight,false)]).catch(error=>({error})),
+    cT(pw.stars,s)
+  ]);
+  t.exteriorInfo={milkyway:'contours'};`);
+patch('lunar textures', 'let[e,t]=await Promise.all([oe(pw.moonAlbedo[0],!0),oe(pw.moonHeight,!1)]);',
+  'if(moonImages.error)throw moonImages.error;let[e,t]=moonImages;');
+patch('star catalogue', 'j=await cT(pw.stars,s),j.uniforms.tMeter', 'j=stars,j.uniforms.tMeter');
+
+// This release ships procedural planet textures and a procedural ring shader.
+// Use those directly, without probing four missing optional NASA files.
+patch('mars texture',
+  'e(`./assets/planets/mars.jpg`,!1).then(e=>{r.tMAlb.value=c(e),r.uNasa.value=1,s.source=`image`}).catch(()=>e(`./assets/planets/mars-color.jpg`,!1).then(e=>{r.tMAlb.value=c(e),s.source=`procedural`}))',
+  'e(`./assets/planets/mars-color.jpg`,!1).then(e=>{r.tMAlb.value=c(e),s.source=`procedural`})');
+patch('gas giant textures',
+  'e(`./assets/planets/${t}.jpg`,!1).then(e=>{r[t].tGMap.value=c(e),s[t]=`image`}).catch(()=>e(`./assets/planets/${t}-color.jpg`,!1).then(e=>{r[t].tGMap.value=c(e),s[t]=`procedural`}))',
+  'e(`./assets/planets/${t}-color.jpg`,!1).then(e=>{r[t].tGMap.value=c(e),s[t]=`procedural`})');
+patch('procedural rings',
+  't===`saturn`&&a.push(new lm().loadAsync(`./assets/planets/saturn-rings.png`).then(e=>{n.value=ck(e),s.rings=`image`}).catch(()=>{})),i[t]=Promise.all(a)',
+  'i[t]=Promise.all(a)');
+
+// Earth-only journeys never enter heliocentric rendering. For a specific
+// ticket, avoid requesting assets for unvisited planets at startup. The
+// heliocentric renderer keeps its own small maps for planets seen en route.
+// Do not delay normal boarding on full-size destination imagery: rt() starts
+// loading it at the first frame. Preserve deterministic deep-link captures.
+patch('planet requests',
+  'F.marsA.loadSmall(),F.giantA.loadSmall(`jupiter`),F.giantA.loadSmall(`saturn`);let u=tY.get(`plan`),d=u===`mars`?',
+  `(!hbTicket||hbTicket.plan!=='leo')&&(F.marsA.loadSmall(),F.giantA.loadSmall('jupiter'),F.giantA.loadSmall('saturn'));
+  let u=tY.get('plan'),d=hbTicket?[]:u==='mars'?`);
+
+// board() is the original handler after a ticket is accepted. It keeps the
+// cabin fade, audio start, phase timing, journey controls and final record.
+// Dynamic import reports synchronous initialization failures. The promise
+// reports network, decoding and first-frame errors to the loading screen.
+patch('ready promise',
+  'async function(){gY(),await Promise.all([uY.ready,dY.ready,fY.ready,pY.ready].filter(Boolean)),document.body.classList.add(`ready`),aY.setAnimationLoop(cX)}();',
+  `window.hoshibiReady=(async function(){
+  gY();
+  await Promise.all([uY.ready,dY.ready,fY.ready,pY.ready].filter(Boolean));
+  if(hbTicket&&pY.mode==='plan')pY.board();
+  document.body.classList.add('ready');
+  cX();
+  aY.setAnimationLoop(cX);
+})();`);
+
+const result = source + '\n// hoshibi-generated sha256:' + digest(source) + ' generator:' + generator + '\n';
+if (result === current) {
+  console.log('3D bundle verified.');
+} else if (process.argv.includes('--check')) {
+  throw new Error('Regenerate the 3D bundle with node tools/hoshibi/patch-3d.mjs');
+} else {
+  // Check syntax before touching the deployed file.
+  execFileSync(process.execPath, ['--input-type=module', '--check'], { input: result });
+  writeFileSync(file, result);
+  console.log('3D bundle regenerated.');
+}
