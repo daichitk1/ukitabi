@@ -38,6 +38,9 @@ async function exercise(browser, width, height) {
   assert.ok(await page.isVisible('#save-error'), '購入失敗を窓口の手前で通知');
   assert.equal(context.pages().length, 1);
   assert.equal(await page.isVisible('[data-ride]'), false);
+  const dialog = await page.locator("#save-error").boundingBox();
+  const cancel = await page.locator("#save-cancel").boundingBox();
+  assert.ok(dialog.y + dialog.height - cancel.y - cancel.height <= 24);
   const box = await page.locator('#save-retry').boundingBox();
   assert.ok(box.height >= 44 && box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height);
   await click('#save-retry');
