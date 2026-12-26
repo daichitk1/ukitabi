@@ -7,7 +7,7 @@ const panel = $('#panel');
 const content = $('#content');
 const params = new URLSearchParams(location.search);
 const retry3d = params.get('retry')==='1' && params.get('mode')==='3d';
-const engineUrl = new URL('../assets/index-Dpu3RqPz.js?v=boarding-2', import.meta.url).href;
+const engineUrl = new URL('../assets/index-Dpu3RqPz.js?v=boarding-3', import.meta.url).href;
 const launchUrl = './lite/launch.webp';
 let boarding = false;
 
@@ -194,7 +194,8 @@ function watch3D(opt) {
     console.error('星灯 3D',error);
     status.hidden = false;
     $('#status h2').textContent = unsupported ? 'この環境では3Dを表示できません' : '3Dの表示が中断されました';
-    message.textContent = unsupported ?
+    message.textContent = error?.message==='3D_FRAME_EMPTY' ?
+      '客室の映像を確認できませんでした。3Dの表示方法を変えて再試行できます。' : unsupported ?
       'WebGL 2に対応したSafariやChromeで開いてください。' :
       'ほかのタブを閉じて、同じ便で再試行できます。通信状況もご確認ください。';
     $('#status .loader').hidden = true;
@@ -210,6 +211,14 @@ function watch3D(opt) {
     },
     ready() {
       clearTimeout(timer);
+      const panel = $('#ui .panel.set');
+      if (!failed && panel) {
+        const link = document.createElement('a');
+        link.className = 'restore-display';
+        link.href = retry.href;
+        link.textContent = '映像が出ないときは3Dで再搭乗';
+        panel.append(link);
+      }
       return !failed;
     },
   };

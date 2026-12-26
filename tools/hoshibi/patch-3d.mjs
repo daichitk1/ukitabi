@@ -52,10 +52,14 @@ function patch(label, before, after) {
 // takes precedence over stale query values. Keep old camera/time/phase URLs intact.
 patch('boarding', 'tY=new URLSearchParams(location.search);p2.debug=', `tY=new URLSearchParams(location.search);
 const hbTicket=window.hoshibiBoarding;
+const hbIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)
+  ||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const hbCompat=!!hbTicket&&(hbTicket.retry||tY.get('display')==='compat');
+const hbSafe=hbIOS||hbCompat;
 // Use the short edge so rotating the phone never changes the asset tier.
 const hbMobile=(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0)
   &&Math.min(innerWidth,innerHeight)<=1024;
-const hbAutoQuality=hbMobile?0:1;
+const hbAutoQuality=hbMobile||hbSafe?0:1;
 if(hbTicket){
   for(const [key,options] of Object.entries({
     plan:['leo','moon','mars','saturn'],seat:['earth','stars'],pace:['auto','slow','fast']
@@ -69,6 +73,12 @@ if(hbTicket){
   }
 }
 p2.debug=`);
+// Use an opaque retained surface on iOS. The renderer normally requests
+// alpha even for an opaque scene, and WebKit owns the presentation layer.
+patch('opaque mobile surface','let e={alpha:!0,depth:r,stencil:i,antialias:o,premultipliedAlpha:s,preserveDrawingBuffer:c,',
+  'let e={alpha:!hbSafe,depth:r,stencil:i,antialias:o,premultipliedAlpha:s,preserveDrawingBuffer:c,');
+patch('retain mobile frame','preserveDrawingBuffer:tY.has(`shot`)',
+  "preserveDrawingBuffer:hbSafe||tY.has('shot')");
 patch('seat before cabin build', 'let n=new URLSearchParams(location.search),r=new Ti;r.name=`cabin`',
   'let n=tY,r=new Ti;r.name=`cabin`');
 patch('planet destination', 'let u=fA.get(`plan`),d=', 'let u=tY.get(`plan`),d=');
@@ -86,8 +96,8 @@ patch('reuse gesture context', 't=new(window.AudioContext||window.webkitAudioCon
 patch('quality bootstrap',
   'var oY=[{dpr:.75,msaa:0},{dpr:1,msaa:4},{dpr:1.5,msaa:4}],sY=tY.get(`q`);sY!==null&&(p2.settings.quality=+sY),p2.quality=p2.settings.quality===`auto`?1:+p2.settings.quality;',
   `// Some WebGL2 devices can sample float textures but cannot render to them.
-const hbFloat=aY.extensions.has('EXT_color_buffer_float');
-const hbHDR=hbFloat||aY.extensions.has('EXT_color_buffer_half_float')?y:f;
+const hbFloat=!hbSafe&&aY.extensions.has('EXT_color_buffer_float')&&aY.extensions.has('EXT_float_blend');
+const hbHDR=!hbCompat&&(hbFloat||aY.extensions.has('EXT_color_buffer_half_float'))?y:f;
 const hbMeter=hbFloat?v:f;
 const hbMeterFilter=hbFloat&&!aY.extensions.has('OES_texture_float_linear')?o:l;
 const oY=[
@@ -136,6 +146,39 @@ patch('resolution budgets',
 if(p2.settings.quality==='auto'&&p2.quality===1)limit=1440000;
 let t=Math.min(Math.min(window.devicePixelRatio||1,2)*e.dpr,p2.quality===0?1:Infinity,Math.sqrt(limit/Math.max(1,mY*hY)));
 if(hbTicket?.retry&&p2.quality===0)t=Math.min(t,.7);`);
+
+// Do not clear a valid frame when Safari changes the position of its toolbar
+// without changing the actual canvas size. Use the dimensions WebGL granted.
+patch('canvas size','mY=window.innerWidth,hY=window.innerHeight;',
+  `mY=aY.domElement.clientWidth||window.innerWidth;
+  hY=aY.domElement.clientHeight||window.innerHeight;
+  if(!mY||!hY)return;`);
+patch('physical pixels','aY.setPixelRatio(t),aY.setSize(mY,hY,!1),lY.setSize(Math.round(mY*t),Math.round(hY*t),e.msaa),',
+  `const canvas=aY.domElement,gl=aY.getContext();
+  if(canvas.width!==Math.floor(mY*t)||canvas.height!==Math.floor(hY*t)||t!==aY.getPixelRatio())
+    aY.setDrawingBufferSize(mY,hY,t);
+  const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight;
+  if(!width||!height)return;
+  const samples=hbSafe?0:e.msaa;
+  if(lY.target.width!==width||lY.target.height!==height||lY.target.samples!==samples)
+    lY.setSize(width,height,samples);
+  `);
+patch('exterior viewport','uY.setSize?.(Math.round(mY*t),Math.round(hY*t))}window.addEventListener(`resize`,gY)',
+  `uY.setSize?.(width,height)}
+let hbResize=0;
+function hbScheduleSize(){
+  if(!hbResize)hbResize=requestAnimationFrame(()=>{hbResize=0;gY()});
+}
+if(typeof ResizeObserver==='function')new ResizeObserver(hbScheduleSize).observe(aY.domElement);
+window.addEventListener('pageshow',hbScheduleSize);
+window.addEventListener('resize',hbScheduleSize)`);
+
+// The full cabin shader has 64 extra uniform vectors for box occlusion.
+// On small GPUs omit that code at compile time, not just by setting strength=0.
+patch('portable cabin lighting','function wN(e,{direct:t=.55,grime:n=!1}={}){let r=e.onBeforeCompile;',
+  'function wN(e,{direct:t=.55,grime:n=!1}={}){if(hbSafe)return e;let r=e.onBeforeCompile;');
+patch('portable shadows','e.shadowMap.enabled=!0,e.shadowMap.type=1;let a=bM(e);',
+  'e.shadowMap.enabled=!hbSafe,e.shadowMap.type=1;let a=bM(e);');
 
 // Submit the cloud map in a smaller batch on mobile GPUs. It is generated
 // once, before the frame-time based quality adjustment can help.
@@ -284,6 +327,77 @@ patch('planet requests',
   `(!hbTicket||hbTicket.plan!=='leo')&&(F.marsA.loadSmall(),F.giantA.loadSmall('jupiter'),F.giantA.loadSmall('saturn'));
   let u=tY.get('plan'),d=hbTicket?[]:u==='mars'?`);
 
+// Check the pixels while the WebGL drawing buffer still belongs to this
+// frame. Checking after presentation can read zeros on a healthy browser.
+patch('screen output',
+  'lY.begin(),uY.render(aY,cY,lY.target),aY.setRenderTarget(lY.target),CY(e),aY.clearDepth(),nY||aY.render(dY.scene,dY.camera),lY.end({exposure:p2.view.exposure,flash:p2.settings.reduceFlash}),iX(e)',
+  'hbDraw(e),iX(e)');
+patch('mobile presentation','function cX(){aX.update();',`
+let hbDirect=hbCompat;
+let hbCheck=!!hbTicket;
+let hbMirror=null;
+const hbGL=aY.getContext();
+function hbHasImage(){
+  const gl=hbGL,w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+  if(!w||!h||gl.isContextLost())return false;
+  // Sample a few interior patches. Skip transparent pixels, dithering and
+  // very near black. Only run this at boarding, never during flight fades.
+  const px=new Uint8Array(4*4*4);
+  for(const [x,y] of [[.5,.5],[.25,.72],[.75,.72],[.25,.29],[.75,.29]]){
+    gl.readPixels(Math.floor(w*x)-2,Math.floor(h*y)-2,4,4,gl.RGBA,gl.UNSIGNED_BYTE,px);
+    for(let i=0;i<px.length;i+=4)
+      if(px[i+3]&&Math.max(px[i],px[i+1],px[i+2])>7)return true;
+  }
+  return false;
+}
+function hbDraw(dtFrame){
+  if(!hbDirect){
+    lY.begin();
+    if(hbCheck&&hbGL.checkFramebufferStatus(hbGL.FRAMEBUFFER)!==hbGL.FRAMEBUFFER_COMPLETE){
+      hbDirect=true;
+    }else{
+      uY.render(aY,cY,lY.target);
+      aY.setRenderTarget(lY.target);
+      CY(dtFrame);
+      aY.clearDepth();
+      if(!nY)aY.render(dY.scene,dY.camera);
+      lY.end({exposure:Number.isFinite(p2.view.exposure)?p2.view.exposure:1,flash:p2.settings.reduceFlash});
+      if(hbCheck&&!hbHasImage())hbDirect=true;
+    }
+  }
+  if(hbDirect){
+    // Same ship, camera, passengers and journey. Bypass the HDR framebuffer
+    // and full-screen post-processing entirely, including the bloom shader.
+    aY.outputColorSpace=dt;
+    aY.setRenderTarget(null);
+    aY.setClearColor(0,1);
+    aY.clear(true,true,true);
+    uY.render(aY,cY,null);
+    aY.setRenderTarget(null);
+    aY.clearDepth();
+    if(!nY)aY.render(dY.scene,dY.camera);
+  }
+  if(hbCompat){
+    // A separately composited canvas works around WebKit presenting a black
+    // WebGL layer even when readPixels sees a valid frame.
+    const source=aY.domElement;
+    if(!hbMirror){
+      const surface=document.createElement('canvas');
+      surface.id='flightSurface';
+      surface.setAttribute('aria-hidden','true');
+      hbMirror=surface.getContext('2d',{alpha:false});
+      if(hbMirror)source.after(surface);
+    }
+    if(hbMirror){
+      const surface=hbMirror.canvas;
+      if(surface.width!==source.width)surface.width=source.width;
+      if(surface.height!==source.height)surface.height=source.height;
+      hbMirror.drawImage(source,0,0);
+    }
+  }
+}
+function cX(){aX.update();`);
+
 // board() is the original handler after a ticket is accepted. It keeps the
 // cabin fade, audio start, phase timing, journey controls and final record.
 // Dynamic import reports synchronous initialization failures. The promise
@@ -300,6 +414,15 @@ patch('ready promise',
   if(hbTicket&&pY.mode==='plan')pY.board();
   document.body.classList.add('ready');
   cX();
+  if(hbCheck&&hbDirect){
+    for(let tries=0;!hbHasImage();tries++){
+      if(tries===2)throw new Error('3D_FRAME_EMPTY');
+      await new Promise(requestAnimationFrame);
+      cX();
+    }
+  }
+  hbCheck=false;
+  aY.domElement.dataset.render=hbDirect?'direct':'standard';
   if(aY.getContext().isContextLost())throw new Error('WebGL context lost');
   aY.setAnimationLoop(cX);
 })();`);

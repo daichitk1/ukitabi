@@ -97,7 +97,8 @@ async function exercise(browser, width, height) {
   await waitForScene('launch');
   await page.waitForFunction(() => +document.querySelector('#progress').value > .25);
   await click('#return');
-  await page.waitForSelector('#booking');
+  // Wait for the terminal module to restore the trip, not only its static HTML.
+  await page.waitForSelector('.destination');
   assert.ok(await page.isChecked('input[value=lite]'));
   assert.ok(!requests.some(path=>path.includes('/assets/')), 'Lite must not fetch any 3D assets');
   assert.deepEqual(errors,[]);
@@ -153,7 +154,7 @@ async function interrupted(browser) {
     await p.locator('#view').dispatchEvent('webglcontextlost');
   }
   await tap('#back');
-  await p.waitForSelector('#booking');
+  await p.waitForSelector('.destination');
   assert.ok(await p.isChecked('input[value=moon]'));
   assert.ok(await p.isChecked('input[value="3d"]'));
   await p.close();
