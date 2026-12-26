@@ -112,10 +112,50 @@ async function unavailable(browser) {
   await p.locator('#booking .gold').click();
   await p.locator('#board').click();
   await p.waitForSelector('#status .loader[hidden]', {state:'attached'});
+  assert.ok(await p.isHidden('#retry3d'));
   await p.locator('#fallback').click();
   await p.waitForSelector('.destination');
   assert.ok(await p.isChecked('input[value=lite]'));
   assert.ok(await p.isChecked('input[value=leo]'));
+  await p.close();
+}
+
+async function interrupted(browser) {
+  const p = await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:375,height:720}});
+  // Delay the renderer, then signal the same event as GPU context loss.
+  // Avoid allocating a WebGL canvas in this navigation test.
+  await p.route('**/assets/index-*.js*',route=>route.fulfill({
+    contentType:'text/javascript',
+    body:'window.hoshibiReady = new Promise(() => {});',
+  }));
+  await p.clock.install();
+  await p.goto(url+'?mode=3d&plan=moon&seat=stars&pace=fast');
+  const tap = selector => p.locator(selector).tap();
+  await tap('#booking .gold');
+  await tap('#board');
+  await p.waitForFunction(()=>!!window.hoshibiReady);
+  await p.clock.fastForward(21000);
+  assert.ok(await p.isVisible('#retry3d'));
+  assert.ok(await p.isVisible('#status .loader'));
+  await p.locator('#view').dispatchEvent('webglcontextlost');
+  assert.ok(await p.isHidden('#status .loader'));
+  for (let attempt=0; attempt<2; attempt++) {
+    await tap('#retry3d');
+    await p.waitForSelector('#board');
+    assert.match(await p.innerText('.ticket-note'),/通常版 3D/);
+    await tap('#board');
+    await p.waitForFunction(()=>!!window.hoshibiReady);
+    const ticket=await p.evaluate(()=>{
+      const {plan,seat,pace,quality,retry}=window.hoshibiBoarding;
+      return {plan,seat,pace,quality,retry};
+    });
+    assert.deepEqual(ticket,{plan:'moon',seat:'stars',pace:'fast',quality:0,retry:true});
+    await p.locator('#view').dispatchEvent('webglcontextlost');
+  }
+  await tap('#back');
+  await p.waitForSelector('#booking');
+  assert.ok(await p.isChecked('input[value=moon]'));
+  assert.ok(await p.isChecked('input[value="3d"]'));
   await p.close();
 }
 
@@ -124,6 +164,7 @@ async function test() {
   try {
     for (const [w,h] of [[390,844],[1366,768],[844,390]]) await exercise(browser,w,h);
     await unavailable(browser);
+    await interrupted(browser);
     console.log('HOSHIBI terminal, Lite and fallback passed');
   } finally { await browser.close(); }
 }

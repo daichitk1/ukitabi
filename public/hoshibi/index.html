@@ -7,8 +7,8 @@
   <meta name="description" content="星灯（ほしび）は窓辺の席から宇宙を旅するシミュレーターです。地球一周は軽量版でも。月、火星、木星・土星への旅は3Dで楽しめます。">
   <title>星灯（ほしび）宇宙旅行シミュレーター</title>
   <link rel="icon" href="./boarding/mark.svg">
-  <link rel="stylesheet" href="./boarding/port.css">
-  <script type="module" src="./boarding/port.js"></script>
+  <link rel="stylesheet" href="./boarding/port.css?v=2">
+  <script type="module" src="./boarding/port.js?v=2"></script>
 </head>
 <body>
   <main id="port">
@@ -78,6 +78,7 @@
     <h2>搭乗の準備をしています</h2>
     <p></p>
     <div class="loader"></div>
+    <a id="retry3d" hidden>負荷を下げて3Dで再試行</a>
     <div class="recovery">
       <a id="back" href="./">計画に戻る</a>
       <a id="fallback" href="?mode=lite">軽量版で地球一周</a>

@@ -6,7 +6,8 @@ const form = $('#booking');
 const panel = $('#panel');
 const content = $('#content');
 const params = new URLSearchParams(location.search);
-const engineUrl = new URL('../assets/index-Dpu3RqPz.js?v=boarding-1', import.meta.url).href;
+const retry3d = params.get('retry')==='1' && params.get('mode')==='3d';
+const engineUrl = new URL('../assets/index-Dpu3RqPz.js?v=boarding-2', import.meta.url).href;
 const launchUrl = './lite/launch.webp';
 let boarding = false;
 
@@ -77,7 +78,7 @@ function showOptions() {
   const options = [['reduceMotion','揺れを抑える'],['reduceFlash','まぶしさを抑える'],['hud','飛行情報を表示する']]
     .map(([key, label]) => '<label>'+label+'<input type="checkbox" name="'+key+'" '+(settings[key]?'checked':'')+'></label>').join('');
   showDialog('settings','設定','<label>通常版の画質<select name="quality">'+qualityOptions+'</select></label>'+options+
-    '<p class="subtitle">通常版は、搭乗前に「低」を選ぶと小さな画像を読み込みます。搭乗後も画質は変更できますが、読み込んだ素材は次の搭乗まで変わりません。</p>');
+    '<p class="subtitle">スマホの「自動」は小さな画像で3Dを開始します。搭乗後も画質は変更できますが、読み込んだ素材は次の搭乗まで変わりません。</p>');
 }
 
 async function showCredits() {
@@ -166,6 +167,54 @@ function enableAudio() {
     return ctx;
   } catch { return null; }
 }
+
+// Keep navigation available even if asset loading stalls or WebGL is lost
+// after boarding. A retry gets a fresh canvas and the same seat and itinerary.
+function watch3D(opt) {
+  const status = $('#status'), retry = $('#retry3d'), message = $('#status p');
+  const trip = opt || {
+    plan:choice(plans,params.get('plan')).id,
+    seat:choice(seats,params.get('seat')).id,
+    pace:choice(paces,params.get('pace')).id,
+  };
+  retry.href = '?' + new URLSearchParams({
+    mode:'3d', q:0, retry:1, plan:trip.plan, seat:trip.seat, pace:trip.pace,
+  });
+  if (retry3d) retry.textContent = '同じ便で3Dを再試行';
+  let failed = false;
+  const timer = setTimeout(() => {
+    message.textContent = '3Dの準備に時間がかかっています。そのまま待つか、同じ便でもう一度お試しください。';
+    retry.hidden = false;
+  }, 20000);
+  function fail(error) {
+    if (failed) return;
+    failed = true;
+    clearTimeout(timer);
+    const unsupported = error?.name==='NotSupportedError';
+    console.error('星灯 3D',error);
+    status.hidden = false;
+    $('#status h2').textContent = unsupported ? 'この環境では3Dを表示できません' : '3Dの表示が中断されました';
+    message.textContent = unsupported ?
+      'WebGL 2に対応したSafariやChromeで開いてください。' :
+      'ほかのタブを閉じて、同じ便で再試行できます。通信状況もご確認ください。';
+    $('#status .loader').hidden = true;
+    retry.hidden = unsupported;
+    window.__hoshibi?.renderer.setAnimationLoop(null);
+    window.hoshibiAudioContext?.suspend().catch(() => {});
+  }
+  $('#view').addEventListener('webglcontextlost', () => fail(new Error('WebGL context lost')), {once:true});
+  return {
+    fail,
+    drawing() {
+      if (!failed && retry.hidden) message.textContent = '客室と窓の外の景色を描いています。';
+    },
+    ready() {
+      clearTimeout(timer);
+      return !failed;
+    },
+  };
+}
+
 async function begin(mode, opt) {
   if (boarding) return;
   boarding = true;
@@ -178,10 +227,10 @@ async function begin(mode, opt) {
     plan:opt.plan, seat:opt.seat, pace:opt.pace, mode:preferredMode,
   }) : './';
   $('#status p').textContent = lite ? '澪島宇宙港の夕景を読み込んでいます' : '客室と窓の外の景色を準備中です。しばらくお待ちください。';
-  let noGL = false;
+  const monitor = lite ? null : watch3D(opt);
   try {
     if (opt) {
-      save('settings',settings);
+      if (!retry3d) save('settings',settings);
       window.hoshibiAudioContext = enableAudio();
       try {
         history.pushState(null, '', '#flight');
@@ -193,21 +242,21 @@ async function begin(mode, opt) {
       await flight.start({ ...opt, pace:choice(paces,opt.pace), settings,
         audio:window.hoshibiAudioContext, returnUrl:$('#back').href, save:() => save('settings',settings) });
     } else {
-      if (opt) window.hoshibiBoarding = opt;
-      if (!window.WebGL2RenderingContext) { noGL = true; throw new Error('WebGL2 unavailable'); }
+      if (opt) window.hoshibiBoarding = {...opt, retry:retry3d, drawing:monitor.drawing};
+      if (!window.WebGL2RenderingContext) throw new DOMException('WebGL2 unavailable','NotSupportedError');
       await style('./assets/index-Gc3W8tJS.css');
       $('#view').hidden = $('#ui').hidden = false;
       await import(engineUrl);
       await window.hoshibiReady;
+      if (!monitor.ready()) return;
     }
     status.hidden = true;
     $('#port').remove();
   } catch (error) {
+    if (monitor) return monitor.fail(error);
     console.error('星灯',error);
     $('#status h2').textContent = '搭乗の準備ができませんでした';
-    $('#status p').textContent = noGL || /WebGL/i.test(error?.message) ?
-      'この環境では3Dを表示できません。軽量版で地球一周をお楽しみください。' :
-      '通信状況を確認してから、もう一度お試しください。';
+    $('#status p').textContent = '通信状況を確認してから、もう一度お試しください。';
     $('#status .loader').hidden = true;
   }
 }
@@ -241,6 +290,12 @@ function terminal() {
   };
   renderAudio();
   refresh();
+  if (retry3d) {
+    // A second retry must navigate to a new document, not just clear #flight.
+    params.delete('retry');
+    try { history.replaceState(null, '', '?'+params); } catch {}
+    $('#booking .gold').click();
+  }
 }
 
 // Preserve direct-to-scene and capture URLs used by the existing 3D version.

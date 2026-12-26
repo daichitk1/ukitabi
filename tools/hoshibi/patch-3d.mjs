@@ -52,6 +52,10 @@ function patch(label, before, after) {
 // takes precedence over stale query values. Keep old camera/time/phase URLs intact.
 patch('boarding', 'tY=new URLSearchParams(location.search);p2.debug=', `tY=new URLSearchParams(location.search);
 const hbTicket=window.hoshibiBoarding;
+// Use the short edge so rotating the phone never changes the asset tier.
+const hbMobile=(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0)
+  &&Math.min(innerWidth,innerHeight)<=1024;
+const hbAutoQuality=hbMobile?0:1;
 if(hbTicket){
   for(const [key,options] of Object.entries({
     plan:['leo','moon','mars','saturn'],seat:['earth','stars'],pace:['auto','slow','fast']
@@ -59,13 +63,17 @@ if(hbTicket){
     if(!options.includes(hbTicket[key])) throw new Error('Invalid ticket '+key);
     tY.set(key,hbTicket[key]);
   }
+  if(hbMobile&&innerHeight>innerWidth&&!tY.has('yaw')){
+    // Keep both the seat and the nearest window in a narrow portrait view.
+    tY.set('yaw',hbTicket.seat==='stars'?'14':'-14');
+  }
 }
 p2.debug=`);
 patch('seat before cabin build', 'let n=new URLSearchParams(location.search),r=new Ti;r.name=`cabin`',
   'let n=tY,r=new Ti;r.name=`cabin`');
 patch('planet destination', 'let u=fA.get(`plan`),d=', 'let u=tY.get(`plan`),d=');
 patch('ticket already accepted', 'N=Sq({S:e,root:t,onBoard:F,onOpen:e=>M.togglePanel(e)})',
-  'N=hbTicket?{show(){h2.emit("preload-people")},hide(){}}:Sq({S:e,root:t,onBoard:F,onOpen:e=>M.togglePanel(e)})');
+  'N=hbTicket?{show(){if(!hbMobile)h2.emit("preload-people")},hide(){}}:Sq({S:e,root:t,onBoard:F,onOpen:e=>M.togglePanel(e)})');
 // Cabin initialization is already awaited by hoshibiReady. A failed cabin
 // must not also reject the independent, fire-and-forget crew preload.
 patch('cancel crew on cabin failure', 'await n.ready;for(let i of wF)',
@@ -77,7 +85,12 @@ patch('reuse gesture context', 't=new(window.AudioContext||window.webkitAudioCon
 // The old late restore changed the selector alone, leaving the engine on medium.
 patch('quality bootstrap',
   'var oY=[{dpr:.75,msaa:0},{dpr:1,msaa:4},{dpr:1.5,msaa:4}],sY=tY.get(`q`);sY!==null&&(p2.settings.quality=+sY),p2.quality=p2.settings.quality===`auto`?1:+p2.settings.quality;',
-  `const oY=[
+  `// Some WebGL2 devices can sample float textures but cannot render to them.
+const hbFloat=aY.extensions.has('EXT_color_buffer_float');
+const hbHDR=hbFloat||aY.extensions.has('EXT_color_buffer_half_float')?y:f;
+const hbMeter=hbFloat?v:f;
+const hbMeterFilter=hbFloat&&!aY.extensions.has('OES_texture_float_linear')?o:l;
+const oY=[
   {dpr:.75,msaa:0,pixels:921600},
   {dpr:1,msaa:4,pixels:2073600},
   {dpr:1.5,msaa:4,pixels:8294400}
@@ -89,13 +102,14 @@ function hbQuality(value){
 function hbSavedQuality(){
   try{return hbQuality(JSON.parse(localStorage.getItem('hoshibi.settings'))?.quality)}catch{}
 }
-p2.settings.quality=hbQuality(hbTicket?.quality)??hbQuality(tY.get('q'))??hbSavedQuality()??'auto';
-p2.quality=p2.settings.quality==='auto'?1:p2.settings.quality;`);
+p2.settings.quality=hbRequestedQuality;
+p2.quality=hbStartupQuality;`);
 // The "low" asset tier is locked during a flight. Changing the render
 // resolution in the cabin must not interrupt the flight with new downloads.
 patch('low asset paths', 'function hbQuality(value){', `
 const hbLowUrl=path=>path.replace('./assets/','./assets/low/').replace(/\\.\\w+$/,'.webp');
-const hbStartupQuality=hbQuality(hbTicket?.quality)??hbQuality(tY.get('q'))??hbSavedQuality()??'auto';
+const hbRequestedQuality=hbQuality(hbTicket?.quality)??hbQuality(tY.get('q'))??hbSavedQuality()??'auto';
+const hbStartupQuality=hbRequestedQuality==='auto'?hbAutoQuality:hbRequestedQuality;
 function hbTexture(path){
   if(hbStartupQuality!==0)return path;
   if(path.startsWith('./assets/earth/') || path===pw.milkywayFallback || path===pw.moonAlbedo[0])return hbLowUrl(path);
@@ -103,9 +117,8 @@ function hbTexture(path){
   return path;
 }
 function hbQuality(value){`);
-patch('single preference read',
-  "p2.settings.quality=hbQuality(hbTicket?.quality)??hbQuality(tY.get('q'))??hbSavedQuality()??'auto';",
-  "p2.settings.quality=hbStartupQuality;");
+patch('return to automatic quality in flight', '_.value===`auto`?1:+_.value',
+  "_.value==='auto'?hbAutoQuality:+_.value");
 patch('small exterior textures','let o=await ae.loadAsync(t);return o.colorSpace=',
   'let o=await ae.loadAsync(hbTexture(t));return o.colorSpace=');
 patch('small crew textures','n=3)=>new Promise(r=>o.load(e,e=>{e.flipY=',
@@ -121,7 +134,54 @@ patch('resolution budgets',
   'let t=Math.min(window.devicePixelRatio||1,2)*e.dpr;p2.settings.quality===`auto`&&(t=Math.min(t,Math.sqrt(2073600/(mY*hY))));',
   `let limit=e.pixels;
 if(p2.settings.quality==='auto'&&p2.quality===1)limit=1440000;
-let t=Math.min(Math.min(window.devicePixelRatio||1,2)*e.dpr,p2.quality===0?1:Infinity,Math.sqrt(limit/Math.max(1,mY*hY)));`);
+let t=Math.min(Math.min(window.devicePixelRatio||1,2)*e.dpr,p2.quality===0?1:Infinity,Math.sqrt(limit/Math.max(1,mY*hY)));
+if(hbTicket?.retry&&p2.quality===0)t=Math.min(t,.7);`);
+
+// Submit the cloud map in a smaller batch on mobile GPUs. It is generated
+// once, before the frame-time based quality adjustment can help.
+patch('mobile cloud map', 'let s=a>=1?4096:2048,c=new ur(s,s/2,',
+  'let s=a>=1?4096:hbMobile?1024:2048,c=new ur(s,s/2,');
+// On GPUs without float render targets, meter the sky using normalized bytes
+// and keep the engine's analytic cabin exposure. The extra 3D cloud pass
+// packs depth and opacity in a single float, so use the distant clouds only.
+patch('atmosphere target','function Sw(e){let t={type:y,format:D,',
+  'function Sw(e){let t={type:hbHDR,format:D,');
+patch('sky view target','x=new ur(e>=1?128:64,64,{type:y,',
+  'x=new ur(e>=1?128:64,64,{type:hbHDR,');
+patch('main target','lY=function(e){let t={type:y,depthBuffer:!0,',
+  'lY=function(e){let t={type:hbHDR,depthBuffer:!0,');
+patch('reflection target','S=new ur(a,o,{samples:l,type:y})',
+  'S=new ur(a,o,{samples:l,type:hbHDR})');
+patch('cabin environment map','new ag(e,{minFilter:d,generateMipmaps:t,type:y,colorSpace:ft,depthBuffer:n})',
+  'new ag(e,{minFilter:d,generateMipmaps:t,type:hbHDR,colorSpace:ft,depthBuffer:n})');
+patch('release temporary cabin maps','return new s_(e).fromScene(t,.035,.05,30).texture',
+  `const generator=new s_(e);
+  try{return generator.fromScene(t,.035,.05,30).texture}
+  finally{generator.dispose()}`);
+patch('bloom targets','r.push(new ur(s,c,{type:y,depthBuffer:!1})),i.push(new ur(s,c,{type:y,depthBuffer:!1}))',
+  'r.push(new ur(s,c,{type:hbHDR,depthBuffer:!1})),i.push(new ur(s,c,{type:hbHDR,depthBuffer:!1}))');
+patch('sky meter target','let g={type:v,format:D,depthBuffer:!1,minFilter:l,magFilter:l}',
+  'let g={type:hbMeter,format:D,depthBuffer:!1,minFilter:hbMeterFilter,magFilter:hbMeterFilter}');
+patch('sky meter readback','function En(t,n,r,i){r(!0),',
+  `const hbReadback=hbFloat?null:new Uint8Array(64*36*4);
+function En(t,n,r,i){
+  if(!hbFloat){
+    e.readRenderTargetPixels(t,0,0,t.width,t.height,hbReadback);
+    for(let j=0;j<n.length;j++)n[j]=hbReadback[j]/255;
+    i(true);
+    return;
+  }
+  r(!0),`);
+patch('cabin probe','f=!u.has(`noprobe`)','f=hbFloat&&!u.has(`noprobe`)');
+patch('window meter','function CY(e){nY||','function CY(e){!hbFloat||nY||');
+patch('cloud depth','s.uVolK.value=1-_A(20,40,o)',
+  's.uVolK.value=hbFloat&&!hbTicket?.retry?1-_A(20,40,o):0');
+// The new terminal already covers the canvas. Avoid a second opaque fade
+// over the first frame on phones, especially during shader compilation.
+patch('mobile cabin transition','M.fade.classList.add(`on`),setTimeout(()=>{N.hide(),I(`seated`),setTimeout(()=>M.fade.classList.remove(`on`),350)},900)',
+  `(hbMobile&&hbTicket
+    ?(N.hide(),I('seated'))
+    :(M.fade.classList.add('on'),setTimeout(()=>{N.hide(),I('seated'),setTimeout(()=>M.fade.classList.remove('on'),350)},900)))`);
 
 // Measure real frame intervals, not the dt capped for simulation. Ignore the
 // initial warm-up and background-tab gap. Only auto can change during a flight.
@@ -177,6 +237,14 @@ patch('mesh and star decoding', 'i=Uint8Array.from(atob(r),e=>e.charCodeAt(0))',
     for(let k=0;k<bytes.length;k++)bytes[k]=raw.charCodeAt(k);
     return bytes;
   })()`);
+// Safari versions that already have WebGL2 but lack native gzip streams
+// must still be able to read the star catalogue and character meshes.
+patch('gzip fallback', ',a=new Blob([i]).stream().pipeThrough(new DecompressionStream(`gzip`));',
+  `;if(typeof DecompressionStream!=='function'){
+    const {gunzipSync}=await import('./gunzip.js');
+    return gunzipSync(i).buffer;
+  }
+  const a=new Blob([i]).stream().pipeThrough(new DecompressionStream('gzip'));`);
 
 // Start the independent sky, lunar textures and star catalogue alongside Earth.
 // The deployed package only contains the contours, not the former NASA jpg.
@@ -225,9 +293,14 @@ patch('ready promise',
   `window.hoshibiReady=(async function(){
   gY();
   await Promise.all([uY.ready,dY.ready,fY.ready,pY.ready].filter(Boolean));
+  if(hbTicket){
+    hbTicket.drawing?.();
+    await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+  }
   if(hbTicket&&pY.mode==='plan')pY.board();
   document.body.classList.add('ready');
   cX();
+  if(aY.getContext().isContextLost())throw new Error('WebGL context lost');
   aY.setAnimationLoop(cX);
 })();`);
 
